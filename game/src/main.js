@@ -8,7 +8,7 @@ import {
 } from './rules.js';
 import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } from './ai.js';
 import {
-  burst, clearTransientEffects, flipFromRect, floatNumber, flyEcho, hitStopShake,
+  burst, clearTransientEffects, flipFromRect, floatNumber, flyEcho, flyEchoSparks, hitStopShake,
   initEffects, shakeStage, showBanner, victoryRain,
 } from './effects.js';
 import { endHtml, howtoHtml, prophecyNote, tableHtml, titleHtml } from './render.js';
@@ -605,6 +605,28 @@ async function playerEndsTurnInner() {
 
 // ---------- selection, execute mode & banking ----------
 
+
+// Soul-fire trigger with anti-jitter cooldown: hovering then clicking the
+// same echo-fed card fires once, not twice.
+let lastSparkKey = '';
+let lastSparkAt = 0;
+function triggerEchoSparks(handIndex) {
+  if (screen !== 'game' || !state || ui.busy || state.turn !== 'player' || state.winner) return;
+  const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
+  if (!card) return;
+  const echoes = echoesSpentOn(state, 'player', card, true);
+  if (echoes <= 0) return;
+  const key = `${handIndex}:${card.element}:${echoes}:${state.round}`;
+  const now = performance.now();
+  if (key === lastSparkKey && now - lastSparkAt < 900) return;
+  lastSparkKey = key;
+  lastSparkAt = now;
+  const cardEl = stage.querySelector(`[data-hand-index="${handIndex}"]`);
+  const fromEl = stage.querySelector(`#echoes-player .echo-token[data-echo-element="${card.element}"]`)
+    ?? echoTrayElement('player');
+  flyEchoSparks(fromEl, cardEl, card.element, Math.min(echoes, 3));
+}
+
 // spend: null = all usable echoes, 0 = bank all (right-click), n = partial.
 function selectCard(handIndex, spend = null) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
@@ -642,6 +664,7 @@ function selectCard(handIndex, spend = null) {
   computePreview();
   refreshHint();
   render();
+  triggerEchoSparks(handIndex);
 }
 
 function selectedEchoAvail() {
@@ -831,7 +854,10 @@ document.addEventListener('keydown', unlockAudio);
 let lastHoverCard = null;
 stage.addEventListener('mouseover', (event) => {
   const handCard = event.target.closest?.('[data-hand-index]');
-  if (handCard && handCard !== lastHoverCard && screen === 'game' && !ui.busy) sfx.hover();
+  if (handCard && handCard !== lastHoverCard && screen === 'game' && !ui.busy) {
+    sfx.hover();
+    triggerEchoSparks(Number(handCard.dataset.handIndex));
+  }
   lastHoverCard = handCard ?? null;
 });
 

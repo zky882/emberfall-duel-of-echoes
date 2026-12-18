@@ -50,11 +50,13 @@ export function cardFace(card, opts = {}) {
     opts.targetable ? 'targetable' : '',
     opts.executable ? 'executable' : '',
     opts.justPlayed ? 'just-played' : '',
+    opts.echoFed ? 'echo-fed' : '',
   ].filter(Boolean).join(' ');
 
-  const style = opts.rot !== undefined
-    ? ` style="--rot:${opts.rot}deg;--lift:${opts.lift ?? 0}px;z-index:${opts.z ?? 1}"`
-    : '';
+  const styleParts = [];
+  if (opts.rot !== undefined) styleParts.push(`--rot:${opts.rot}deg`, `--lift:${opts.lift ?? 0}px`, `z-index:${opts.z ?? 1}`);
+  if (opts.echoFed) styleParts.push(`--echo-glow:${element.bright}`);
+  const style = styleParts.length ? ` style="${styleParts.join(';')}"` : '';
   const data = [
     opts.handIndex !== undefined ? `data-hand-index="${opts.handIndex}"` : '',
     opts.laneSide ? `data-lane-side="${opts.laneSide}" data-lane="${opts.lane}"` : '',
@@ -84,7 +86,7 @@ function echoTokens(state, side) {
   const echoes = state.heroes[side].echoes;
   const tokens = ELEMENT_KEYS
     .filter((key) => echoes[key] > 0)
-    .map((key) => `<span class="echo-token el-${key}" title="${echoes[key]} ${key} echo${echoes[key] > 1 ? 'es' : ''}">${elementGlyph(key)}${echoes[key] > 1 ? `<b>×${echoes[key]}</b>` : ''}</span>`)
+    .map((key) => `<span class="echo-token el-${key}" data-echo-element="${key}" title="${echoes[key]} ${key} echo${echoes[key] > 1 ? 'es' : ''}">${elementGlyph(key)}${echoes[key] > 1 ? `<b>×${echoes[key]}</b>` : ''}</span>`)
     .join('');
   return tokens || '<span class="echo-none">none owed yet</span>';
 }
@@ -281,6 +283,7 @@ export function handFan(state, ui) {
       lift: isSel ? -14 : Math.abs(offset) * 3,
       z: isSel ? 24 : i + 1,
       selected: isSel,
+      echoFed: echoesSpentOn(state, 'player', card, true) > 0,
       playable,
       unplayable: !playable && state.turn === 'player' && !ui.busy,
       keyHint: i + 1,
@@ -318,23 +321,17 @@ export function echoPayoff(state, ui) {
     ${controls}</div>`;
 }
 
-// Optional frozen mid-animation overlay for screenshot poses (reuses live echo-fly tokens & banner).
+// Optional frozen mid-animation overlay for screenshot poses: soul-fire wisps
+// mid-flight (no static arc line) plus the payoff banner.
 function echoSnapshotOverlay(snap) {
   if (!snap) return '';
   const el = ELEMENTS[snap.element];
-  const tokens = (snap.tokens ?? []).map((t) =>
-    `<div class="snap-flying-token" style="left:${t.x}px;top:${t.y}px;transform:translate(-50%,-50%) scale(${t.scale})">${elementGlyph(snap.element)}</div>`,
+  const wisps = (snap.wisps ?? []).map((w) =>
+    `<div class="snap-wisp" style="left:${w.x}px;top:${w.y}px;--wisp:${el.bright};transform:translate(-50%,-50%) scale(${w.scale ?? 1});opacity:${w.opacity ?? 1}"></div>`,
   ).join('');
-  const arc = snap.arcPath
-    ? `<svg class="snap-arc" viewBox="0 0 1280 800">
-        <defs>
-          <marker id="snap-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M0 1 L9 5 L0 9 Z" fill="${el.bright}"/>
-          </marker>
-        </defs>
-        <path d="${snap.arcPath}" fill="none" stroke="${el.bright}" stroke-width="5" stroke-dasharray="11 7" opacity="0.92" marker-end="url(#snap-arrow)"/>
-      </svg>`
-    : '';
+  const rings = (snap.rings ?? []).map((r) =>
+    `<div class="snap-ring" style="left:${r.x}px;top:${r.y}px;--wisp:${el.bright}"></div>`,
+  ).join('');
   const bannerCls = snap.bannerClass ? `snap-banner ${snap.bannerClass}` : 'snap-banner';
   const banner = snap.banner
     ? `<div class="${bannerCls}">
@@ -342,7 +339,7 @@ function echoSnapshotOverlay(snap) {
         ${snap.sub ? `<div class="snap-banner-sub">${snap.sub}</div>` : ''}
       </div>`
     : '';
-  return `<div class="snap-overlay" aria-hidden="true">${arc}${tokens}${banner}</div>`;
+  return `<div class="snap-overlay" aria-hidden="true">${wisps}${rings}${banner}</div>`;
 }
 
 export function tableHtml(state, ui) {

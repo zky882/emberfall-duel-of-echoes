@@ -215,3 +215,21 @@
   background-size: 260% 100%; animation: foil-sheen 3.6s ease-in-out infinite;
 }
 @keyframes foil-sheen { 0% { background-position: 130% 0; } 55%, 100% { background-position: -40% 0; } }
+
+/* Echo-fed hand cards: a quiet flowing rim in the echo's own colour.
+   No connector line is drawn; colour alone links card and tray. */
+#hand .card.echo-fed {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65),
+    0 0 0 2px var(--echo-glow, #e8a82e),
+    0 0 16px 3px var(--echo-glow, #e8a82e);
+  animation: echo-fed-flow 2.2s ease-in-out infinite;
+}
+@keyframes echo-fed-flow {
+  0%, 100% { box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65), 0 0 0 2px var(--echo-glow, #e8a82e), 0 0 10px 1px var(--echo-glow, #e8a82e); }
+  50% { box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65), 0 0 0 2px var(--echo-glow, #e8a82e), 0 0 22px 5px var(--echo-glow, #e8a82e); }
+}
+#hand .card.echo-fed.selected {
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.74),
+    0 0 0 2.5px var(--echo-glow, #e8a82e),
+    0 0 26px 6px var(--echo-glow, #e8a82e);
+}

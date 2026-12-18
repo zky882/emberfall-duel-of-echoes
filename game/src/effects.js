@@ -5,6 +5,7 @@ import { ELEMENTS } from './cards.js';
 import { elementGlyph } from './art.js';
 
 let stageEl = null;
+const sparkRuns = new Set();
 
 export function initEffects(stage) {
   stageEl = stage;
@@ -93,6 +94,74 @@ export function flyEcho(fromEl, toEl, elementKey, count = 1) {
   }
 }
 
+
+// Hover/select soul-fire: wisps arc from the echo tray into the card's cost
+// and attack numerals in 0.35s, burst a small ring, then vanish. No static
+// line is ever left on the table.
+export function flyEchoSparks(fromEl, cardEl, elementKey, count = 3) {
+  if (!stageEl || !fromEl || !cardEl) return;
+  const colour = ELEMENTS[elementKey]?.bright ?? '#e8a82e';
+  const costEl = cardEl.querySelector('.cost-gem') ?? cardEl;
+  const atkEl = cardEl.querySelector('.stat-badge.atk') ?? cardEl.querySelector('.spell-mark') ?? cardEl;
+  const targets = [costEl, atkEl, costEl].slice(0, Math.max(1, Math.min(count, 3)));
+  const from = stagePoint(fromEl);
+  const ringAt = (pt) => {
+    const ring = document.createElement('div');
+    ring.className = 'echo-spark-ring';
+    ring.style.left = `${pt.x}px`;
+    ring.style.top = `${pt.y}px`;
+    ring.style.setProperty('--wisp', colour);
+    stageEl.appendChild(ring);
+    setTimeout(() => ring.remove(), 420);
+  };
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    targets.forEach((t) => ringAt(stagePoint(t)));
+    return;
+  }
+  const DURATION = 350;
+  targets.forEach((targetEl, i) => {
+    const to = stagePoint(targetEl);
+    const ctrl = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 90 - i * 26 };
+    const wisp = document.createElement('div');
+    wisp.className = 'echo-wisp';
+    wisp.style.setProperty('--wisp', colour);
+    stageEl.appendChild(wisp);
+    const trails = Array.from({ length: 5 }, (_, k) => {
+      const dot = document.createElement('div');
+      dot.className = 'echo-trail';
+      dot.style.setProperty('--wisp', colour);
+      dot.style.opacity = String(0.55 - k * 0.1);
+      stageEl.appendChild(dot);
+      return dot;
+    });
+    const history = [];
+    const run = { raf: 0, els: [wisp, ...trails] };
+    sparkRuns.add(run);
+    const start = performance.now() + i * 45;
+    const tick = (now) => {
+      const t = Math.min(1, Math.max(0, (now - start) / DURATION));
+      const e = 1 - (1 - t) * (1 - t);
+      const x = (1 - e) ** 2 * from.x + 2 * (1 - e) * e * ctrl.x + e ** 2 * to.x;
+      const y = (1 - e) ** 2 * from.y + 2 * (1 - e) * e * ctrl.y + e ** 2 * to.y;
+      wisp.style.left = `${x}px`;
+      wisp.style.top = `${y}px`;
+      history.unshift({ x, y });
+      trails.forEach((dot, k) => {
+        const h = history[Math.min(history.length - 1, (k + 1) * 2)];
+        if (h) { dot.style.left = `${h.x}px`; dot.style.top = `${h.y}px`; }
+      });
+      if (t < 1) {
+        run.raf = requestAnimationFrame(tick);
+      } else {
+        sparkRuns.delete(run);
+        run.els.forEach((el) => el.remove());
+        ringAt(to);
+      }
+    };
+    run.raf = requestAnimationFrame(tick);
+  });
+}
+
 // FLIP animation: smoothly glide a freshly rendered lane card from its previous hand rect.
 export function flipFromRect(el, prevRect) {
   if (!el || !prevRect || !stageEl) return;
@@ -170,11 +239,16 @@ export function hitStopShake() {
 }
 
 export function clearTransientEffects() {
+  for (const run of sparkRuns) {
+    cancelAnimationFrame(run.raf);
+    run.els.forEach((el) => el.remove());
+  }
+  sparkRuns.clear();
   if (!stageEl) return;
   stageEl.classList.remove('micro-shake', 'stage-shake');
   stageEl.style.marginLeft = '';
   stageEl.style.marginTop = '';
-  stageEl.querySelectorAll('.floater, .burst-particle, .flying-echo').forEach((el) => el.remove());
+  stageEl.querySelectorAll('.floater, .burst-particle, .flying-echo, .echo-wisp, .echo-trail, .echo-spark-ring').forEach((el) => el.remove());
   stageEl.querySelector('#banner')?.classList.remove('show');
 }
 

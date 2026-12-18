@@ -138,7 +138,14 @@ html, body {
 }
 .echo-token .glyph { width: 16px; height: 16px; display: block; }
 .echo-token b { font-size: 11px; color: #fff0c4; }
-@keyframes echo-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes echo-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55), 0 0 6px rgba(232, 168, 46, 0.3); }
+  50% { transform: scale(1.09); box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55), 0 0 16px rgba(232, 168, 46, 0.75); }
+}
+.echo-token.el-flame { border-color: #ff8538; }
+.echo-token.el-wave { border-color: #3eb2f7; }
+.echo-token.el-leaf { border-color: #49cc72; }
+.echo-token.el-stone { border-color: #e8a82e; }
 .echo-none { font-size: 12px; font-style: italic; color: #8c7a62; }
 
 /* Notary prophecy slip */
@@ -487,12 +494,31 @@ body.shot-mode .has-cover-callout #hint { visibility: hidden; }
   box-shadow: 0 0 26px rgba(255, 133, 56, 0.85);
 }
 .snap-overlay { position: absolute; inset: 0; z-index: 62; pointer-events: none; }
-.snap-arc { position: absolute; inset: 0; width: 1280px; height: 800px; }
-.snap-flying-token {
-  position: absolute; width: 42px; height: 42px;
-  filter: drop-shadow(0 0 14px rgba(255, 195, 95, 0.95));
+.snap-wisp, .echo-wisp {
+  position: absolute; z-index: 66; pointer-events: none;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle, #fff8e6 0%, var(--wisp, #e8a82e) 42%, transparent 72%);
+  filter: drop-shadow(0 0 10px var(--wisp, #e8a82e));
 }
-.snap-flying-token .glyph { width: 100%; height: 100%; display: block; }
+.echo-wisp { transform: translate(-50%, -50%); }
+.echo-trail {
+  position: absolute; z-index: 65; pointer-events: none;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: radial-gradient(circle, var(--wisp, #e8a82e), transparent 70%);
+  transform: translate(-50%, -50%);
+}
+.snap-ring, .echo-spark-ring {
+  position: absolute; z-index: 66; pointer-events: none;
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid var(--wisp, #e8a82e);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 8px var(--wisp, #e8a82e));
+}
+.echo-spark-ring { animation: echo-ring-burst 0.4s ease-out forwards; }
+@keyframes echo-ring-burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.35); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+}
 .snap-banner {
   position: absolute; left: 59.5%; top: 34.8%; transform: translate(-50%, -50%);
   padding: 7px 22px; border-radius: 9px; text-align: center;

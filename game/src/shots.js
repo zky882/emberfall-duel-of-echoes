@@ -75,10 +75,10 @@ export function replayShot(shot, seed = REPLAY_SEED) {
           badge: 'EXECUTED · +2 ECHOES',
           banner: 'THE DEAD PAY FORWARD',
           sub: 'PEBBLE GOLEM EXECUTED → +2 STONE ECHOES · OBSIDIAN COLOSSUS 8→6 · ESTATE AUCTION 4→2',
-          arcPath: 'M 950 436 Q 550 538 206 746',
-          tokens: [
-            { x: 838, y: 472, scale: 1.08 },
-            { x: 300, y: 696, scale: 0.94 },
+          wisps: [
+            { x: 838, y: 472, scale: 1.2 },
+            { x: 560, y: 560, scale: 1 },
+            { x: 300, y: 696, scale: 0.9 },
           ],
         },
       },
@@ -167,9 +167,17 @@ export function replayShot(shot, seed = REPLAY_SEED) {
       busy: false,
       echoSnapshot: {
         element: 'stone',
-        arcPath: 'M 248 706 Q 292 548 452 556',
-        tokens: [
-          { x: 372, y: 556, scale: 1.02 },
+        // Soul-fire wisps frozen mid-flight from the echo tray toward the
+        // selected card's cost/attack numerals; no static arc line.
+        wisps: [
+          { x: 262, y: 712, scale: 0.8, opacity: 0.85 },
+          { x: 368, y: 672, scale: 0.65, opacity: 0.7 },
+          { x: 472, y: 638, scale: 1, opacity: 0.95 },
+          { x: 574, y: 616, scale: 0.8, opacity: 0.85 },
+          { x: 662, y: 604, scale: 1.25, opacity: 1 },
+        ],
+        rings: [
+          { x: 724, y: 604 },
         ],
         banner: '3 STONE ECHOES → COST 8→5 · 12 ATK',
         bannerClass: 'cover-callout',
