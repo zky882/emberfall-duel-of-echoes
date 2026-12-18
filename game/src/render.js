@@ -176,9 +176,10 @@ export function intentPanel(state) {
   </section>`;
 }
 
-export function logPanel(state) {
+export function logPanel(state, ui = {}) {
   const lines = state.log.slice(-4).reverse().map((line) => `<div>${line}</div>`).join('');
-  return `<section id="log"><div class="log-head">LEDGER ENTRIES</div><div class="log-lines">${lines}</div></section>`;
+  const collapsed = Boolean(ui.logCollapsed);
+  return `<section id="log" class="${collapsed ? 'log-collapsed' : ''}"><button type="button" class="log-head" id="log-toggle" title="Toggle ledger entries" aria-label="Toggle ledger entries" aria-expanded="${collapsed ? 'false' : 'true'}" aria-controls="log-lines"><span>LEDGER ENTRIES</span><span class="log-chevron" aria-hidden="true">${collapsed ? '▸' : '▾'}</span></button><div class="log-lines" id="log-lines">${lines}</div></section>`;
 }
 
 export function foeHand(state) {
@@ -351,7 +352,7 @@ export function tableHtml(state, ui) {
     <div id="title-plate"><b>THE DEAD PAY FORWARD</b><span>fall → echo → −1 toll · +1 atk</span></div>
     ${heroPanel(state, 'probate', ui)}
     ${intentPanel(state)}
-    ${logPanel(state)}
+    ${logPanel(state, ui)}
     ${heroPanel(state, 'player', ui)}
   </div>
   <div id="field">

@@ -31,6 +31,7 @@ let ui = freshUi();
 let aimIndex = 0;
 let duelsStarted = 0;
 let railCollapsed = false; // ledger rail toggle; default expanded so cover/key numbers show
+let logCollapsed = false; // ledger-entries segment toggle; default expanded
 
 function freshUi() {
   return {
@@ -56,7 +57,9 @@ window.addEventListener('resize', fitStage);
 function render() {
   const table = document.getElementById('table');
   ui.railCollapsed = railCollapsed;
+  ui.logCollapsed = logCollapsed;
   table.classList.toggle('rail-collapsed', railCollapsed);
+  table.classList.toggle('log-collapsed', logCollapsed);
   if (state) table.innerHTML = tableHtml(state, ui);
   // Modal screens (title / howto / codex / settlement) isolate the table:
   // without inert, Tab could focus END TURN or ? RULES behind the overlay
@@ -843,6 +846,7 @@ function wireButtons() {
   on('echo-plus', () => { if (screen === 'game') adjustEchoSpend(1); });
   on('mute-toggle', () => { if (screen === 'game') toggleMute(); });
   on('rail-toggle', () => { if (screen === 'game') { railCollapsed = !railCollapsed; render(); } });
+  on('log-toggle', () => { if (screen === 'game') { logCollapsed = !logCollapsed; render(); } });
   on('mute-toggle-corner', () => { unlockAudio(); toggleMute(); if (screen !== 'game') render(); });
   stage.querySelectorAll('[data-difficulty]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -939,6 +943,9 @@ document.addEventListener('keydown', (event) => {
   // Toggle keys must not machine-gun on key repeat: holding B/X/M once
   // flipped bank/execute/mute back and forth until release.
   if (event.repeat && (key === 'b' || key === 'x' || key === 'm' || key === 'l')) return;
+  // Native button activation (Tab + Enter/Space, e.g. the log toggle) wins
+  // over game shortcuts: Enter on a focused button must not also play a card.
+  if ((key === 'enter' || key === ' ') && event.target?.closest?.('button')) return;
   // Any keypress is a real action: dismiss a frozen shot overlay first
   // (arrow-key aiming, mute, rules, no-op keys included), then handle it.
   if (screen !== 'codex') dismissEchoSnapshot();
