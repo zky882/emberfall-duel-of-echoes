@@ -30,6 +30,7 @@ let prevScreen = 'title';
 let ui = freshUi();
 let aimIndex = 0;
 let duelsStarted = 0;
+let railCollapsed = false; // ledger rail toggle; default expanded so cover/key numbers show
 
 function freshUi() {
   return {
@@ -54,6 +55,8 @@ window.addEventListener('resize', fitStage);
 
 function render() {
   const table = document.getElementById('table');
+  ui.railCollapsed = railCollapsed;
+  table.classList.toggle('rail-collapsed', railCollapsed);
   if (state) table.innerHTML = tableHtml(state, ui);
   // Modal screens (title / howto / codex / settlement) isolate the table:
   // without inert, Tab could focus END TURN or ? RULES behind the overlay
@@ -839,6 +842,7 @@ function wireButtons() {
   on('echo-minus', () => { if (screen === 'game') adjustEchoSpend(-1); });
   on('echo-plus', () => { if (screen === 'game') adjustEchoSpend(1); });
   on('mute-toggle', () => { if (screen === 'game') toggleMute(); });
+  on('rail-toggle', () => { if (screen === 'game') { railCollapsed = !railCollapsed; render(); } });
   on('mute-toggle-corner', () => { unlockAudio(); toggleMute(); if (screen !== 'game') render(); });
   stage.querySelectorAll('[data-difficulty]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -934,12 +938,17 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   // Toggle keys must not machine-gun on key repeat: holding B/X/M once
   // flipped bank/execute/mute back and forth until release.
-  if (event.repeat && (key === 'b' || key === 'x' || key === 'm')) return;
+  if (event.repeat && (key === 'b' || key === 'x' || key === 'm' || key === 'l')) return;
   // Any keypress is a real action: dismiss a frozen shot overlay first
   // (arrow-key aiming, mute, rules, no-op keys included), then handle it.
   if (screen !== 'codex') dismissEchoSnapshot();
   if (key === 'm') {
     toggleMute();
+    return;
+  }
+  if (key === 'l' && screen === 'game') {
+    railCollapsed = !railCollapsed;
+    render();
     return;
   }
   if (screen === 'codex') {

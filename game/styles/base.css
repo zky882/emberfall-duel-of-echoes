@@ -66,16 +66,18 @@ html, body {
 }
 
 /* ---------- left rail: bound hero ledgers, notary slip, ledger log ---------- */
-#rail { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+#rail { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#table.rail-collapsed, body.shot-mode #table.rail-collapsed { grid-template-columns: 1fr; gap: 0; }
+#table.rail-collapsed #rail { display: none; }
 #title-plate { text-align: center; padding: 6px 6px 5px; border: 1.5px solid rgba(232, 168, 46, 0.65); border-radius: 10px; background: linear-gradient(180deg, rgba(74, 24, 18, 0.95), rgba(44, 16, 12, 0.97)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
 #title-plate b { display: block; font-size: 18px; letter-spacing: 0.06em; color: #ffd98a; line-height: 1.15; }
-#title-plate span { display: block; margin-top: 2px; font-size: 13px; letter-spacing: 0; color: #e8cfa0; }
+#title-plate span { display: block; margin-top: 2px; font-size: 12.5px; letter-spacing: 0; color: rgba(232, 207, 160, 0.62); }
 
 .hero-panel {
   position: relative;
   border: 1.5px solid rgba(200, 155, 79, 0.55);
   border-radius: 10px;
-  padding: 9px 11px;
+  padding: 10px 12px;
   background: linear-gradient(168deg, rgba(45, 32, 23, 0.96), rgba(26, 18, 13, 0.98));
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(243, 212, 148, 0.12);
 }
@@ -107,7 +109,7 @@ html, body {
 }
 .hero-meta { min-width: 0; }
 .hero-name { font-size: 16.5px; white-space: nowrap; letter-spacing: 0.03em; color: #fae6c3; line-height: 1.12; }
-.hero-title { font-size: 13.5px; font-style: italic; color: #e6cf9f; margin-top: 2px; line-height: 1.2; }
+.hero-title { font-size: 13px; font-style: italic; color: rgba(230, 207, 159, 0.58); margin-top: 2px; line-height: 1.2; }
 
 .hero-stats { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: nowrap; }
 .toll-pool { white-space: nowrap; color: #f3d494; font-weight: bold; font-size: 14px; letter-spacing: 0.03em; }
@@ -122,7 +124,7 @@ html, body {
   background: #8f1b14; border: 1px solid #f3a694; border-radius: 4px; padding: 1px 4px;
   white-space: nowrap;
 }
-.deck-count { color: #cdb489; font-size: 12px; margin-left: auto; white-space: nowrap; }
+.deck-count { color: rgba(205, 180, 137, 0.6); font-size: 12px; margin-left: auto; white-space: nowrap; }
 
 .echo-row { display: flex; align-items: center; gap: 7px; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(200, 155, 79, 0.22); }
 .echo-label { flex: none; white-space: nowrap; font-size: 11px; letter-spacing: 0.1em; color: #c4ae8c; line-height: 1.18; }
@@ -152,10 +154,10 @@ html, body {
 #intent.notary-slip {
   border: 1.5px dashed rgba(108, 178, 232, 0.72);
   border-radius: 10px;
-  padding: 9px 10px;
+  padding: 10px 12px;
   background: linear-gradient(165deg, rgba(20, 34, 54, 0.92), rgba(14, 21, 36, 0.96));
   display: flex; align-items: center; gap: 10px;
-  min-height: 82px;
+  min-height: 78px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 #intent .intent-ghost {
@@ -180,17 +182,15 @@ html, body {
 #intent p { font-size: 14.5px; color: #e8f3ff; margin-top: 3px; line-height: 1.28; }
 #intent p b { color: #fae4b4; }
 #intent p s { opacity: 0.55; margin-right: 2px; }
-.prophecy-note { font-size: 13.5px; color: #c2e0f5; font-style: italic; }
+.prophecy-note { font-size: 13px; color: rgba(194, 224, 245, 0.78); font-style: italic; }
 
 /* Ledger entries log (fills remaining rail height cleanly) */
 #log {
   flex: 1; min-height: 0; overflow: hidden;
   border: 1px solid rgba(200, 155, 79, 0.36);
   border-radius: 10px;
-  padding: 8px 11px;
-  background:
-    repeating-linear-gradient(180deg, rgba(244, 229, 200, 0.03) 0 1px, transparent 1px 22px),
-    rgba(22, 15, 10, 0.82);
+  padding: 10px 12px;
+  background: rgba(22, 15, 10, 0.82);
   display: flex; flex-direction: column;
 }
 .log-head {
@@ -204,7 +204,8 @@ html, body {
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
 }
-.log-lines div { font-size: 12.5px; line-height: 1.38; color: #cfc0a8; padding: 2px 0; border-bottom: 1px dotted rgba(200, 155, 79, 0.12); }
+.log-lines div { font-size: 13.5px; line-height: 1.5; color: rgba(207, 192, 168, 0.72); padding: 5px 0; border-bottom: 1px solid rgba(200, 155, 79, 0.14); }
+.log-lines div:nth-last-child(2) { color: rgba(224, 208, 182, 0.88); }
 .log-lines div:last-child { color: #fae6c3; border-bottom: none; }
 
 /* ---------- main column: desk blotter, lots, midline, hand ---------- */
@@ -408,8 +409,8 @@ html, body {
 .echo-step { padding: 4px 9px; font-size: 14px; line-height: 1; }
 /* Screenshot poses: keep rail compact and balanced without empty voids. */
 body.shot-mode #table { grid-template-columns: 234px 1fr; }
-body.shot-mode #log { padding: 6px 9px; }
-body.shot-mode .log-lines div { font-size: 11.5px; line-height: 1.3; padding: 1.5px 0; }
+body.shot-mode #log { padding: 10px 12px; }
+body.shot-mode .log-lines div { font-size: 13.5px; line-height: 1.5; padding: 5px 0; }
 body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.85); backdrop-filter: none; }
 body.shot-mode .settlement-deed { transform: translateX(175px) scale(0.95); }
 body.shot-mode .has-cover-callout #echo-payoff,

@@ -125,25 +125,25 @@ export function prophecyNote(intent) {
   if (!intent) return '';
   if (intent.kind === 'creature') {
     return intent.lane != null
-      ? `Pinned to ${LOT_LABELS[intent.lane]} — she cannot dodge. Station a counter across from it.`
-      : 'She must play this creature — station a counter where it lands.';
+      ? `Pinned to ${LOT_LABELS[intent.lane]} — counter it there.`
+      : 'She must play it — counter where it lands.';
   }
   const card = CARD_BY_ID[intent.cardId];
   if (intent.target && intent.target.lane !== 'hero') {
     const lot = LOT_LABELS[intent.target.lane];
     return intent.target.side === 'player'
-      ? `Pinned to your ${lot} — remove that target (even by Execute) to break it (−1 toll).`
-      : `Pinned to her ${lot} — kill or bounce that creature to break it (−1 toll).`;
+      ? `Pinned to your ${lot} — remove it to break (−1 toll).`
+      : `Pinned to her ${lot} — remove it to break (−1 toll).`;
   }
   if (intent.target?.lane === 'hero') {
     return intent.target.side === 'player'
-      ? 'Aimed straight at your balance — brace your life.'
-      : 'Aimed at her own balance — let her pay it.';
+      ? 'Aimed at your balance — brace.'
+      : 'Aimed at her own balance — let her pay.';
   }
   if (card?.target === 'allEnemies') {
-    return 'Hits every ally you field — clear your board to break it (−1 toll).';
+    return 'Hits every ally — clear board to break (−1 toll).';
   }
-  return 'Unconditional spell — no target to remove; plan around her turn.';
+  return 'Unconditional — plan around her turn.';
 }
 
 // Left-rail notary slip summarizing Madame Probate's hard prophecy.
@@ -177,7 +177,7 @@ export function intentPanel(state) {
 }
 
 export function logPanel(state) {
-  const lines = state.log.slice(-6).map((line) => `<div>${line}</div>`).join('');
+  const lines = state.log.slice(-4).map((line) => `<div>${line}</div>`).join('');
   return `<section id="log"><div class="log-head">LEDGER ENTRIES</div><div class="log-lines">${lines}</div></section>`;
 }
 
@@ -257,6 +257,7 @@ export function midline(state, ui = {}) {
     <div class="mid-tools">
       <button class="tool-btn" id="ingame-howto" ${ui.busy ? 'disabled' : ''} title="Rules (?)" aria-label="How to play">? RULES</button>
       <button class="tool-btn" id="mute-toggle" title="Toggle sound (M)" aria-label="Toggle sound">${muted ? '✕ MUTED' : '♪ SOUND'}</button>
+      <button class="tool-btn" id="rail-toggle" title="Toggle ledger rail (L)" aria-label="Toggle ledger rail" aria-expanded="${ui.railCollapsed ? 'false' : 'true'}">${ui.railCollapsed ? '▸ LEDGER' : '◂ LEDGER'}</button>
     </div>
     <div class="rule"></div>
   </div>`;
