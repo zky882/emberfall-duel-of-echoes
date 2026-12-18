@@ -137,7 +137,7 @@ export function intentPanel(state) {
     <div>
       <h3>FORESEEN — HER NEXT PLAY</h3>
       <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost ${costText}${where}.<br>
-      <span class="prophecy-note">Pinned there — station a counter across, or break it (−1 toll).</span></p>
+      <span class="prophecy-note">Pinned exactly there — station a counter across from it, or remove her target to break it (−1 toll).</span></p>
     </div>
   </section>`;
 }
