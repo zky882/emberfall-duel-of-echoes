@@ -94,7 +94,7 @@ html, body {
   80% { transform: translateX(-2px); }
 }
 
-.hero-top { display: flex; align-items: center; gap: 10px; }
+.hero-top { display: flex; align-items: center; gap: 18px; padding-right: 2px; }
 .portrait { position: relative; width: 54px; height: 54px; flex: none; }
 .portrait-svg { width: 100%; height: 100%; display: block; }
 .life-seal {
@@ -107,7 +107,7 @@ html, body {
   border: 2px solid #f3d494;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
 }
-.hero-meta { min-width: 0; }
+.hero-meta { min-width: 0; padding-left: 4px; }
 .hero-name { font-size: 16.5px; white-space: nowrap; letter-spacing: 0.03em; color: #fae6c3; line-height: 1.12; }
 .hero-title { font-size: 13px; font-style: italic; color: rgba(230, 207, 159, 0.58); margin-top: 2px; line-height: 1.2; }
 
@@ -129,7 +129,7 @@ html, body {
 .echo-row { display: flex; align-items: center; gap: 7px; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(200, 155, 79, 0.22); }
 .echo-label { flex: none; white-space: nowrap; font-size: 11px; letter-spacing: 0.1em; color: #c4ae8c; line-height: 1.18; }
 .echo-label small { letter-spacing: 0; font-size: 10.5px; font-weight: bold; color: #f3d494; }
-.echo-orbs { display: flex; gap: 4px; align-items: center; min-height: 26px; flex-wrap: wrap; }
+.echo-orbs { display: flex; gap: 3px; align-items: center; align-content: center; min-height: 48px; flex-wrap: wrap; }
 .echo-token {
   position: relative; display: inline-flex; align-items: center; gap: 2px;
   padding: 2px 5px; border-radius: 999px;
@@ -138,7 +138,7 @@ html, body {
   box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55), 0 0 10px rgba(232, 168, 46, 0.35);
   animation: echo-pulse 1.8s ease-in-out infinite;
 }
-.echo-token .glyph { width: 16px; height: 16px; display: block; }
+.echo-token .glyph { width: 14px; height: 14px; display: block; }
 .echo-token b { font-size: 11px; color: #fff0c4; }
 @keyframes echo-pulse {
   0%, 100% { transform: scale(1); box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55), 0 0 6px rgba(232, 168, 46, 0.3); }
@@ -200,13 +200,12 @@ html, body {
   flex: none;
 }
 .log-lines {
-  flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
+  flex: 1; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden;
 }
-.log-lines div { font-size: 13.5px; line-height: 1.5; color: rgba(207, 192, 168, 0.72); padding: 5px 0; border-bottom: 1px solid rgba(200, 155, 79, 0.14); }
-.log-lines div:nth-last-child(2) { color: rgba(224, 208, 182, 0.88); }
-.log-lines div:last-child { color: #fae6c3; border-bottom: none; }
+.log-lines div { font-size: 12.5px; line-height: 1.42; color: rgba(207, 192, 168, 0.72); padding: 3.5px 0; border-bottom: 1px solid rgba(200, 155, 79, 0.14); }
+.log-lines div:nth-child(2) { color: rgba(224, 208, 182, 0.88); }
+.log-lines div:first-child { color: #fae6c3; }
+.log-lines div:last-child { border-bottom: none; }
 
 /* ---------- main column: desk blotter, lots, midline, hand ---------- */
 #field {
@@ -410,9 +409,9 @@ html, body {
 /* Screenshot poses: keep rail compact and balanced without empty voids. */
 body.shot-mode #table { grid-template-columns: 234px 1fr; }
 body.shot-mode #log { padding: 10px 12px; }
-body.shot-mode .log-lines div { font-size: 13.5px; line-height: 1.5; padding: 5px 0; }
-body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.85); backdrop-filter: none; }
-body.shot-mode .settlement-deed { transform: translateX(175px) scale(0.95); }
+body.shot-mode .log-lines div { font-size: 12.5px; line-height: 1.42; padding: 3.5px 0; }
+body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.88); }
+body.shot-mode .settlement-deed { transform: scale(0.95); }
 body.shot-mode .has-cover-callout #echo-payoff,
 body.shot-mode .has-cover-callout #hint { visibility: hidden; }
 @keyframes payoff-pop { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
@@ -558,6 +557,7 @@ body.shot-mode .has-cover-callout #hint { visibility: hidden; }
 }
 
 #action-stack.settled-hidden { visibility: hidden; }
+#hand-zone.settled #hand, #hand-zone.settled #hint, #hand-zone.settled #echo-payoff { visibility: hidden; }
 .damage-preview {
   display: inline-block; padding: 1px 8px; border-radius: 999px;
   background: rgba(120, 16, 8, 0.94); color: #ffe9d6; border: 1.5px solid #ff9d47;

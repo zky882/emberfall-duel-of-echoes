@@ -177,7 +177,7 @@ export function intentPanel(state) {
 }
 
 export function logPanel(state) {
-  const lines = state.log.slice(-4).map((line) => `<div>${line}</div>`).join('');
+  const lines = state.log.slice(-4).reverse().map((line) => `<div>${line}</div>`).join('');
   return `<section id="log"><div class="log-head">LEDGER ENTRIES</div><div class="log-lines">${lines}</div></section>`;
 }
 
@@ -359,7 +359,7 @@ export function tableHtml(state, ui) {
     ${lanesRow(state, 'probate', ui)}
     ${midline(state, ui)}
     ${lanesRow(state, 'player', ui)}
-    <div id="hand-zone"${ui.echoSnapshot?.bannerClass === 'cover-callout' ? ' class="has-cover-callout"' : ''}>
+    <div id="hand-zone" class="${[ui.echoSnapshot?.bannerClass === 'cover-callout' ? 'has-cover-callout' : '', state.winner ? 'settled' : ''].filter(Boolean).join(' ')}">
       ${echoPayoff(state, ui)}<div id="hint">${ui.hint ?? ''}</div>
       ${handFan(state, ui)}
       <div id="action-stack"${state.winner ? ' class="settled-hidden"' : ''}>

@@ -1,7 +1,7 @@
 /* screens.css — ledger title screen, rules modal, and parchment probate settlement deed. */
 
 .screen {
-  position: absolute; inset: 0; z-index: 40;
+  position: fixed; inset: 0; z-index: 40;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 20px 44px;
   background:
@@ -9,7 +9,7 @@
     radial-gradient(960px 660px at 50% 40%, rgba(36, 26, 18, 0.88), rgba(14, 9, 6, 0.96) 78%);
   backdrop-filter: blur(2.5px);
 }
-.screen.dimmed { background: rgba(12, 8, 6, 0.85); backdrop-filter: blur(3px); }
+.screen.dimmed { background: rgba(12, 8, 6, 0.88); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 
 /* Title screen framed as an embossed probate ledger cover */
 .title-ledger-frame {
