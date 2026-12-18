@@ -99,11 +99,6 @@ export const PROBATE_DECK_RECIPE = [
   ['pebble-golem', 1], ['granite-ram', 2], ['last-will', 1], ['obsidian-colossus', 1], ['foreclosure', 1], ['audit-ledger', 1], ['estate-auction', 1], ['codicil', 1],
 ];
 
-export function deckSize(side = 'player') {
-  const recipe = side === 'probate' ? PROBATE_DECK_RECIPE : PLAYER_DECK_RECIPE;
-  return recipe.reduce((sum, [, copies]) => sum + copies, 0);
-}
-
 export function buildDeck(rng, side = 'player') {
   const recipe = side === 'probate' ? PROBATE_DECK_RECIPE : PLAYER_DECK_RECIPE;
   const deck = [];

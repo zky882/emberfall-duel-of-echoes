@@ -1,42 +1,42 @@
 // audio.js — live WebAudio synthesis for card slides, strikes, execute, prophecy, and win/loss cues.
 
-let context = null;
-let muted = false;
+let audioContext = null;
+let soundMuted = false;
 
-let unlocked = false;
+let gestureUnlocked = false;
 
 function ensureContext() {
   // Autoplay policy: never create/resume before the first real gesture,
   // and never let audio throw into game code.
-  if (!unlocked) return null;
+  if (!gestureUnlocked) return null;
   try {
-    if (!context) {
+    if (!audioContext) {
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtor) return null;
-      context = new AudioCtor();
+      audioContext = new AudioCtor();
     }
-    if (context.state === 'suspended') context.resume().catch(() => {});
-    return context;
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    return audioContext;
   } catch { return null; }
 }
 
 export function unlockAudio() {
-  unlocked = true;
+  gestureUnlocked = true;
   ensureContext();
 }
 
 export function setMuted(value) {
-  muted = value;
-  return muted;
+  soundMuted = value;
+  return soundMuted;
 }
 
 export function isMuted() {
-  return muted;
+  return soundMuted;
 }
 
 function tone({ freq, end = null, type = 'sine', at = 0, length = 0.18, gain = 0.16 }) {
   const ctx = ensureContext();
-  if (!ctx || muted) return;
+  if (!ctx || soundMuted) return;
   const start = ctx.currentTime + at;
   const osc = ctx.createOscillator();
   const amp = ctx.createGain();
@@ -53,7 +53,7 @@ function tone({ freq, end = null, type = 'sine', at = 0, length = 0.18, gain = 0
 
 function noise({ at = 0, length = 0.14, gain = 0.1, from = 2400, to = 500 }) {
   const ctx = ensureContext();
-  if (!ctx || muted) return;
+  if (!ctx || soundMuted) return;
   const start = ctx.currentTime + at;
   const frames = Math.max(1, Math.floor(ctx.sampleRate * length));
   const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);

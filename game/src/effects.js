@@ -4,12 +4,12 @@
 import { ELEMENTS } from './cards.js';
 import { elementGlyph } from './art.js';
 
-let stageEl = null;
-const sparkRuns = new Set();
+let effectsStage = null;
+const soulFireRuns = new Set();
 const rainTimers = new Set();
 
 export function initEffects(stage) {
-  stageEl = stage;
+  effectsStage = stage;
   const layer = document.createElement('div');
   layer.id = 'ash-layer';
   stage.prepend(layer);
@@ -30,8 +30,8 @@ export function initEffects(stage) {
 }
 
 export function stagePoint(element) {
-  if (!element || !stageEl) return { x: 640, y: 400 };
-  const stageRect = stageEl.getBoundingClientRect();
+  if (!element || !effectsStage) return { x: 640, y: 400 };
+  const stageRect = effectsStage.getBoundingClientRect();
   const rect = element.getBoundingClientRect();
   const scale = stageRect.width / 1280;
   return {
@@ -41,19 +41,19 @@ export function stagePoint(element) {
 }
 
 export function floatNumber(element, text, kind = '') {
-  if (!stageEl) return;
+  if (!effectsStage) return;
   const { x, y } = stagePoint(element);
   const floater = document.createElement('div');
   floater.className = `floater ${kind}`;
   floater.textContent = text;
   floater.style.left = `${x}px`;
   floater.style.top = `${y}px`;
-  stageEl.appendChild(floater);
+  effectsStage.appendChild(floater);
   setTimeout(() => floater.remove(), 1150);
 }
 
 export function burst(element, elementKey, count = 16) {
-  if (!stageEl) return;
+  if (!effectsStage) return;
   const { x, y } = stagePoint(element);
   const colours = elementKey
     ? [ELEMENTS[elementKey].bright, ELEMENTS[elementKey].pale, '#fff3da']
@@ -69,14 +69,14 @@ export function burst(element, elementKey, count = 16) {
     particle.style.boxShadow = `0 0 10px ${colours[i % colours.length]}`;
     particle.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
     particle.style.setProperty('--dy', `${Math.sin(angle) * distance - 24}px`);
-    stageEl.appendChild(particle);
+    effectsStage.appendChild(particle);
     setTimeout(() => particle.remove(), 820);
   }
 }
 
 // Fly element echo token(s) from a dying lane slot directly into the owner's echo tray.
 export function flyEcho(fromEl, toEl, elementKey, count = 1) {
-  if (!stageEl || !fromEl || !toEl) return;
+  if (!effectsStage || !fromEl || !toEl) return;
   const from = stagePoint(fromEl);
   const to = stagePoint(toEl);
   const n = Math.min(count, 3);
@@ -90,7 +90,7 @@ export function flyEcho(fromEl, toEl, elementKey, count = 1) {
     token.style.setProperty('--tx', `${to.x - (from.x + ox)}px`);
     token.style.setProperty('--ty', `${to.y - from.y}px`);
     token.style.animationDelay = `${i * 80}ms`;
-    stageEl.appendChild(token);
+    effectsStage.appendChild(token);
     setTimeout(() => token.remove(), 760 + i * 80);
   }
 }
@@ -100,7 +100,7 @@ export function flyEcho(fromEl, toEl, elementKey, count = 1) {
 // and attack numerals in 0.35s, burst a small ring, then vanish. No static
 // line is ever left on the table.
 export function flyEchoSparks(fromEl, cardEl, elementKey, count = 3) {
-  if (!stageEl || !fromEl || !cardEl) return;
+  if (!effectsStage || !fromEl || !cardEl) return;
   const colour = ELEMENTS[elementKey]?.bright ?? '#e8a82e';
   const costEl = cardEl.querySelector('.cost-gem') ?? cardEl;
   const atkEl = cardEl.querySelector('.stat-badge.atk') ?? cardEl.querySelector('.spell-foot') ?? cardEl;
@@ -112,7 +112,7 @@ export function flyEchoSparks(fromEl, cardEl, elementKey, count = 3) {
     ring.style.left = `${pt.x}px`;
     ring.style.top = `${pt.y}px`;
     ring.style.setProperty('--wisp', colour);
-    stageEl.appendChild(ring);
+    effectsStage.appendChild(ring);
     setTimeout(() => ring.remove(), 420);
   };
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -126,18 +126,18 @@ export function flyEchoSparks(fromEl, cardEl, elementKey, count = 3) {
     const wisp = document.createElement('div');
     wisp.className = 'echo-wisp';
     wisp.style.setProperty('--wisp', colour);
-    stageEl.appendChild(wisp);
+    effectsStage.appendChild(wisp);
     const trails = Array.from({ length: 5 }, (_, k) => {
       const dot = document.createElement('div');
       dot.className = 'echo-trail';
       dot.style.setProperty('--wisp', colour);
       dot.style.opacity = String(0.55 - k * 0.1);
-      stageEl.appendChild(dot);
+      effectsStage.appendChild(dot);
       return dot;
     });
     const history = [];
     const run = { raf: 0, els: [wisp, ...trails] };
-    sparkRuns.add(run);
+    soulFireRuns.add(run);
     const start = performance.now() + i * 45;
     const tick = (now) => {
       const t = Math.min(1, Math.max(0, (now - start) / DURATION));
@@ -154,7 +154,7 @@ export function flyEchoSparks(fromEl, cardEl, elementKey, count = 3) {
       if (t < 1) {
         run.raf = requestAnimationFrame(tick);
       } else {
-        sparkRuns.delete(run);
+        soulFireRuns.delete(run);
         run.els.forEach((el) => el.remove());
         ringAt(to);
       }
@@ -165,9 +165,9 @@ export function flyEchoSparks(fromEl, cardEl, elementKey, count = 3) {
 
 // FLIP animation: smoothly glide a freshly rendered lane card from its previous hand rect.
 export function flipFromRect(el, prevRect) {
-  if (!el || !prevRect || !stageEl) return;
+  if (!el || !prevRect || !effectsStage) return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  const stageRect = stageEl.getBoundingClientRect();
+  const stageRect = effectsStage.getBoundingClientRect();
   const scale = stageRect.width / 1280;
   const nextRect = el.getBoundingClientRect();
   const dx = (prevRect.left - nextRect.left) / scale;
@@ -184,7 +184,7 @@ export function flipFromRect(el, prevRect) {
 }
 
 export function victoryRain() {
-  if (!stageEl) return;
+  if (!effectsStage) return;
   for (let wave = 0; wave < 4; wave++) {
     const timer = setTimeout(() => {
       rainTimers.delete(timer);
@@ -198,7 +198,7 @@ export function victoryRain() {
         particle.style.setProperty('--dx', `${(Math.random() - 0.5) * 120}px`);
         particle.style.setProperty('--dy', `${430 + Math.random() * 320}px`);
         particle.style.animationDuration = '1.9s';
-        stageEl.appendChild(particle);
+        effectsStage.appendChild(particle);
         setTimeout(() => particle.remove(), 2000);
       }
     }, wave * 340);
@@ -207,21 +207,21 @@ export function victoryRain() {
 }
 
 export function shakeStage() {
-  if (!stageEl) return;
-  stageEl.classList.remove('stage-shake');
-  void stageEl.offsetWidth;
-  stageEl.classList.add('stage-shake');
-  setTimeout(() => stageEl.classList.remove('stage-shake'), 420);
+  if (!effectsStage) return;
+  effectsStage.classList.remove('stage-shake');
+  void effectsStage.offsetWidth;
+  effectsStage.classList.add('stage-shake');
+  setTimeout(() => effectsStage.classList.remove('stage-shake'), 420);
 }
 
 // Centre banner: YOUR TURN, MADAME PROBATE MOVES, ECHO CHAIN x2, PROPHECY BROKEN.
 export function showBanner(text, kind = '') {
-  if (!stageEl) return;
-  let banner = stageEl.querySelector('#banner');
+  if (!effectsStage) return;
+  let banner = effectsStage.querySelector('#banner');
   if (!banner) {
     banner = document.createElement('div');
     banner.id = 'banner';
-    stageEl.appendChild(banner);
+    effectsStage.appendChild(banner);
   }
   banner.className = kind ? `banner-${kind}` : '';
   banner.textContent = text;
@@ -233,28 +233,28 @@ export function showBanner(text, kind = '') {
 // 40-60ms hit-stop feel + 2-4px micro shake via margins (stage transform is
 // owned by fitStage scaling). Class removal restores exact coordinates.
 export function hitStopShake() {
-  if (!stageEl) return;
+  if (!effectsStage) return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  stageEl.classList.remove('micro-shake');
-  void stageEl.offsetWidth;
-  stageEl.classList.add('micro-shake');
-  setTimeout(() => stageEl.classList.remove('micro-shake'), 140);
+  effectsStage.classList.remove('micro-shake');
+  void effectsStage.offsetWidth;
+  effectsStage.classList.add('micro-shake');
+  setTimeout(() => effectsStage.classList.remove('micro-shake'), 140);
 }
 
 export function clearTransientEffects() {
   // Cancel pending victory-rain waves so confetti cannot leak into a rematch.
   for (const timer of rainTimers) clearTimeout(timer);
   rainTimers.clear();
-  for (const run of sparkRuns) {
+  for (const run of soulFireRuns) {
     cancelAnimationFrame(run.raf);
     run.els.forEach((el) => el.remove());
   }
-  sparkRuns.clear();
-  if (!stageEl) return;
-  stageEl.classList.remove('micro-shake', 'stage-shake');
-  stageEl.style.marginLeft = '';
-  stageEl.style.marginTop = '';
-  stageEl.querySelectorAll('.floater, .burst-particle, .flying-echo, .echo-wisp, .echo-trail, .echo-spark-ring').forEach((el) => el.remove());
-  stageEl.querySelector('#banner')?.classList.remove('show');
+  soulFireRuns.clear();
+  if (!effectsStage) return;
+  effectsStage.classList.remove('micro-shake', 'stage-shake');
+  effectsStage.style.marginLeft = '';
+  effectsStage.style.marginTop = '';
+  effectsStage.querySelectorAll('.floater, .burst-particle, .flying-echo, .echo-wisp, .echo-trail, .echo-spark-ring').forEach((el) => el.remove());
+  effectsStage.querySelector('#banner')?.classList.remove('show');
 }
 

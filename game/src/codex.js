@@ -18,9 +18,9 @@ import { sfx } from './audio.js';
 // Lifetime records (localStorage, guarded so file:// and private modes work)
 // ---------------------------------------------------------------------------
 
-const STORE_KEY = 'the-dead-pay-forward.codex.v1';
+const CODEX_STORE_KEY = 'the-dead-pay-forward.codex.v1';
 
-const EMPTY_RECORD = {
+const EMPTY_LIFETIME_RECORD = {
   seen: [],          // card ids the Executor has encountered in a duel
   duels: 0,          // finished duels
   wins: 0,
@@ -50,7 +50,7 @@ const countedStates = new WeakSet();
 const MAX_CHAIN = Math.max(...CARD_POOL.map((card) => card.cost));
 
 function sanitizeRecord(parsed) {
-  if (!parsed || typeof parsed !== 'object') return { ...EMPTY_RECORD, seen: [] };
+  if (!parsed || typeof parsed !== 'object') return { ...EMPTY_LIFETIME_RECORD, seen: [] };
   const count = (value) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
   const fastest = Number.isFinite(parsed.fastestWin) ? Math.floor(parsed.fastestWin) : null;
   const duels = count(parsed.duels);
@@ -74,26 +74,22 @@ function sanitizeRecord(parsed) {
 
 function loadRecord() {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (!raw) return { ...EMPTY_RECORD, seen: [] };
+    const raw = localStorage.getItem(CODEX_STORE_KEY);
+    if (!raw) return { ...EMPTY_LIFETIME_RECORD, seen: [] };
     return sanitizeRecord(JSON.parse(raw));
   } catch {
-    return { ...EMPTY_RECORD, seen: [] };
+    return { ...EMPTY_LIFETIME_RECORD, seen: [] };
   }
 }
 
 function saveRecord() {
   if (!persistRecords) return;
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(record));
+    localStorage.setItem(CODEX_STORE_KEY, JSON.stringify(record));
   } catch {
     // Storage may be unavailable (private mode, quota); the codex still works
     // for the session from the in-memory copy.
   }
-}
-
-export function codexRecord() {
-  return record;
 }
 
 // Screenshot poses (?shot=…) must never write the player's real save:

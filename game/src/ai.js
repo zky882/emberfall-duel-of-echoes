@@ -7,7 +7,7 @@ import {
   optimalEchoSpend, otherSide, playCard, breakProphecy, strikeDamage,
 } from './rules.js';
 
-const PLAY_THRESHOLD = 1.0;
+const FORESEEN_PLAY_THRESHOLD = 1.0;
 
 function creaturePlayScore(state, side, card, lane) {
   const foe = otherSide(side);
@@ -236,7 +236,7 @@ export function foreseeIntent(state) {
   const penalty = Math.min(probate.tollPenalty, nextMax - 1);
   const tollNext = nextMax - penalty;
   const plays = scoredPlays(state, 'probate', tollNext);
-  if (plays.length === 0 || plays[0].score < PLAY_THRESHOLD) return null;
+  if (plays.length === 0 || plays[0].score < FORESEEN_PLAY_THRESHOLD) return null;
   const best = plays[0];
   const target = best.choice.target ? { ...best.choice.target } : null;
   if (target && target.lane !== 'hero') {

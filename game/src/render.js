@@ -9,7 +9,7 @@ import {
 import { cardArt, cardBack, elementGlyph, heroPortrait, waxSealSvg } from './art.js';
 import { isMuted } from './audio.js';
 
-const HERO_INFO = {
+const DUELIST_INFO = {
   player:  { name: 'The Executor',   title: 'collects the fallen' },
   probate: { name: 'Madame Probate', title: 'has read your will' },
 };
@@ -101,7 +101,7 @@ function echoTokens(state, side) {
 
 export function heroPanel(state, side, ui) {
   const hero = state.heroes[side];
-  const info = HERO_INFO[side];
+  const info = DUELIST_INFO[side];
   const pips = Array.from({ length: 9 }, (_, i) =>
     `<span class="toll-pip ${i < hero.toll ? 'lit' : ''}" style="opacity:${i < hero.maxToll ? 1 : 0.28}"></span>`).join('');
   const targetable = ui.targets?.some((t) => t.side === side && t.lane === 'hero');
@@ -493,4 +493,3 @@ export function endHtml(state) {
   </div>`;
 }
 
-export { legalTargets, echoesSpentOn };
