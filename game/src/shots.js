@@ -156,6 +156,14 @@ export function replayShot(shot, seed = REPLAY_SEED) {
   const idx = state.heroes.player.hand.indexOf('obsidian-colossus');
   const selected = idx >= 0 ? idx : 0;
   const card = CARD_BY_ID[state.heroes.player.hand[selected]];
+  // Mirror main.js computePreview for this selection: Obsidian Colossus in
+  // Lot II first-strikes the opposing Last Will next round for 12 (lethal).
+  const spent = Math.min(state.heroes.player.echoes[card.element], card.cost);
+  const strikeAtk = card.atk + Math.min(spent, 4);
+  const defender = state.lanes.probate[1];
+  const preview = defender
+    ? [{ side: 'probate', lane: 1, amount: strikeAtk, kill: strikeAtk >= defender.hp, next: !card.swift }]
+    : null;
   return {
     state,
     screen: 'game',
@@ -167,6 +175,7 @@ export function replayShot(shot, seed = REPLAY_SEED) {
       spendEchoes: true,
       laneTargets: emptyLanes(state, 'player'),
       targets: null,
+      preview,
       busy: false,
       echoSnapshot: {
         element: 'stone',

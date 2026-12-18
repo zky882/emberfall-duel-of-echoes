@@ -143,11 +143,11 @@ function computePreview() {
       let targetLane = state.lanes.probate[lane] ? lane : -1;
       if (targetLane === -1) targetLane = state.lanes.probate.findIndex((c) => c && CARD_BY_ID[c.id].guard);
       if (targetLane === -1) {
-        out.push({ side: 'probate', lane: 'hero', amount: atk, kill: atk >= state.heroes.probate.life });
+        out.push({ side: 'probate', lane: 'hero', amount: atk, kill: atk >= state.heroes.probate.life, next: !card.swift });
       } else {
         const defender = state.lanes.probate[targetLane];
         const dealt = atk + (FEEDS_ON[card.element] === CARD_BY_ID[defender.id].element ? 1 : 0);
-        out.push({ side: 'probate', lane: targetLane, amount: dealt, kill: dealt >= defender.hp });
+        out.push({ side: 'probate', lane: targetLane, amount: dealt, kill: dealt >= defender.hp, next: !card.swift });
       }
     }
   }

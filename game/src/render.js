@@ -107,7 +107,7 @@ export function heroPanel(state, side, ui) {
   const targetable = ui.targets?.some((t) => t.side === side && t.lane === 'hero');
   const penaltyTag = hero.tollPenalty > 0 ? `<span class="penalty-pill">−${hero.tollPenalty} NEXT</span>` : '';
   const preview = ui.preview?.find((p) => p.side === side && p.lane === 'hero');
-  const previewTag = preview ? `<span class="damage-preview ${preview.kill ? 'lethal' : ''}">−${preview.amount}${preview.kill ? ' LETHAL' : ''}</span>` : '';
+  const previewTag = preview ? `<span class="damage-preview ${preview.kill ? 'lethal' : ''}">${preview.next ? 'NEXT ' : ''}−${preview.amount}${preview.kill ? ' LETHAL' : ''}</span>` : '';
   return `<section class="hero-panel side-${side} ${state.turn === side && !state.winner ? 'active-turn' : ''}"
       id="hero-${side}" data-hero-side="${side}" ${targetable ? 'style="cursor:pointer;outline:2px solid #d94326"' : ''}>
     <div class="hero-top">
@@ -178,14 +178,16 @@ export function intentPanel(state) {
     <div class="intent-ghost el-${intent.element}">${elementGlyph(intent.element)}<div class="intent-cost">${shownCost}</div><div class="intent-next">NEXT</div></div>
     <div>
       <h3>FORESEEN — HER NEXT PLAY</h3>
-      <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost ${costText}${where}.<br>
+      <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b><br>cost ${costText}${where}.<br>
       <span class="prophecy-note">${note}</span></p>
     </div>
   </section>`;
 }
 
 export function logPanel(state, ui = {}) {
-  const lines = state.log.slice(-4).reverse().map((line) => `<div>${line}</div>`).join('');
+  const allLines = state.log.slice(-4).reverse();
+  // Collapsed rail still shows the newest entry, so the ledger bar earns its space.
+  const lines = (ui.logCollapsed ? allLines.slice(0, 1) : allLines).map((line) => `<div>${line}</div>`).join('');
   const collapsed = Boolean(ui.logCollapsed);
   return `<section id="log" class="${collapsed ? 'log-collapsed' : ''}"><button type="button" class="log-head" id="log-toggle" title="Toggle ledger entries" aria-label="Toggle ledger entries" aria-expanded="${collapsed ? 'false' : 'true'}" aria-controls="log-lines"><span>LEDGER ENTRIES</span><span class="log-chevron" aria-hidden="true">${collapsed ? '▸' : '▾'}</span></button><div class="log-lines" id="log-lines">${lines}</div></section>`;
 }
@@ -225,7 +227,7 @@ export function lanesRow(state, side, ui) {
       const emptyPreview = ui.preview?.find((p) => p.side === side && p.lane === lane);
       return `<div class="lane-slot ${targetable ? 'targetable' : ''} ${showGhost ? 'has-foreseen' : ''} ${snapBurst ? 'snap-origin' : ''}" data-lane-side="${side}" data-lane="${lane}">
         <div class="lot-stamp">${LOT_LABELS[lane]}</div>
-        ${emptyPreview ? `<div class="damage-preview lane-preview ${emptyPreview.kill ? 'lethal' : ''}">−${emptyPreview.amount}${emptyPreview.kill ? ' LETHAL' : ''}</div>` : ''}
+        ${emptyPreview ? `<div class="damage-preview lane-preview ${emptyPreview.kill ? 'lethal' : ''}">${emptyPreview.next ? 'NEXT ' : ''}−${emptyPreview.amount}${emptyPreview.kill ? ' LETHAL' : ''}</div>` : ''}
         ${showGhost ? foreseenGhostCard(intent) : ''}
         ${targetable ? '<div class="play-here">PLAY HERE</div>' : ''}
         ${snapBurst ? `<div class="snap-burst el-${ui.echoSnapshot.element}"><span>${ui.echoSnapshot.badge}</span></div>` : ''}
@@ -239,7 +241,7 @@ export function lanesRow(state, side, ui) {
     const preview = ui.preview?.find((p) => p.side === side && p.lane === lane);
     return `<div class="lane-slot occupied" data-lane-side="${side}" data-lane="${lane}">
       <div class="lot-stamp corner">${LOT_LABELS[lane]}</div>
-      ${preview ? `<div class="damage-preview lane-preview ${preview.kill ? 'lethal' : ''}">−${preview.amount}${preview.kill ? ' LETHAL' : ''}</div>` : ''}
+      ${preview ? `<div class="damage-preview lane-preview ${preview.kill ? 'lethal' : ''}">${preview.next ? 'NEXT ' : ''}−${preview.amount}${preview.kill ? ' LETHAL' : ''}</div>` : ''}
       ${cardFace(card, {
         atk: creature.atk, hp: creature.hp, maxHp: creature.maxHp,
         sick: creature.sick, uid: creature.uid, laneSide: side, lane,

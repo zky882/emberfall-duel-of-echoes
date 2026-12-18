@@ -116,7 +116,7 @@ html, body {
 .toll-pips { display: flex; gap: 2px; }
 .toll-pip {
   width: 5.5px; height: 11px; border-radius: 1.5px;
-  background: #3a2a1e; border: 1px solid rgba(200, 155, 79, 0.25);
+  background: #5a4230; border: 1px solid rgba(220, 180, 110, 0.6);
 }
 .toll-pip.lit { background: linear-gradient(#fff0c4, #e8a82e 60%, #9e5a14); box-shadow: 0 0 5px rgba(232, 168, 46, 0.75); }
 .penalty-pill {
@@ -208,7 +208,8 @@ html, body {
    rail so no empty hole opens between the two heroes. */
 #log.log-collapsed { flex: none; }
 #log.log-collapsed .log-head { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
-#log.log-collapsed .log-lines { display: none; }
+#log.log-collapsed .log-lines { display: block; }
+#log.log-collapsed .log-lines div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: none; padding: 2px 0 0; }
 #table.log-collapsed .hero-panel { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 #table.log-collapsed #intent { flex: 1; }
 /* Collapsed log frees rail height: spend it on larger, judge-legible hero
@@ -588,9 +589,9 @@ body.shot-mode .has-cover-callout #hint { visibility: hidden; }
 #action-stack.settled-hidden { visibility: hidden; }
 #hand-zone.settled #hand, #hand-zone.settled #hint, #hand-zone.settled #echo-payoff { visibility: hidden; }
 .damage-preview {
-  display: inline-block; padding: 1px 8px; border-radius: 999px;
+  display: inline-block; padding: 2px 10px; white-space: nowrap; border-radius: 999px;
   background: rgba(120, 16, 8, 0.94); color: #ffe9d6; border: 1.5px solid #ff9d47;
-  font-size: 13px; font-weight: bold; letter-spacing: 0.06em; pointer-events: none;
+  font-size: 14px; font-weight: bold; letter-spacing: 0.06em; pointer-events: none;
   box-shadow: 0 3px 10px rgba(0,0,0,0.6);
 }
 .damage-preview.lethal { background: #c01808; border-color: #ffd978; color: #fff6dc; animation: lethal-pulse 0.7s ease-in-out infinite; }
