@@ -1,32 +1,32 @@
-// effects.js — the feel of THE DEAD PAY FORWARD: drifting embers behind the table,
-// floating damage numbers, element bursts where creatures fall, and the
-// turn banners that sweep across the field.
+// effects.js — drifting paper ash motes, floating combat numbers, bursts, flying echo tokens,
+// FLIP card-play transitions, notary stamps, and settlement confetti.
 
 import { ELEMENTS } from './cards.js';
+import { elementGlyph } from './art.js';
 
 let stageEl = null;
 
 export function initEffects(stage) {
   stageEl = stage;
   const layer = document.createElement('div');
-  layer.id = 'embers';
+  layer.id = 'ash-layer';
   stage.prepend(layer);
-  // A slow rain of rising embers, denser near the player's side of the table.
-  for (let i = 0; i < 42; i++) {
+  // Subtle drifting parchment ash and brass dust flecks.
+  for (let i = 0; i < 30; i++) {
     const mote = document.createElement('div');
-    mote.className = 'ember-mote';
-    const size = 3 + Math.random() * 7;
-    mote.style.width = `${size}px`;
-    mote.style.height = `${size}px`;
+    mote.className = 'ash-fleck';
+    const w = 2.5 + Math.random() * 5;
+    const h = 2 + Math.random() * 3.5;
+    mote.style.width = `${w}px`;
+    mote.style.height = `${h}px`;
     mote.style.left = `${Math.random() * 100}%`;
-    mote.style.top = `${62 + Math.random() * 40}%`;
-    mote.style.animationDuration = `${7 + Math.random() * 9}s`;
-    mote.style.animationDelay = `${-Math.random() * 14}s`;
+    mote.style.top = `${Math.random() * 100}%`;
+    mote.style.animationDuration = `${11 + Math.random() * 12}s`;
+    mote.style.animationDelay = `${-Math.random() * 18}s`;
     layer.appendChild(mote);
   }
 }
 
-// Centre of an element in stage coordinates (the stage may be CSS-scaled).
 export function stagePoint(element) {
   if (!element || !stageEl) return { x: 640, y: 400 };
   const stageRect = stageEl.getBoundingClientRect();
@@ -38,7 +38,6 @@ export function stagePoint(element) {
   };
 }
 
-// A damage / healing / buff number that pops and floats away.
 export function floatNumber(element, text, kind = '') {
   if (!stageEl) return;
   const { x, y } = stagePoint(element);
@@ -51,42 +50,81 @@ export function floatNumber(element, text, kind = '') {
   setTimeout(() => floater.remove(), 1150);
 }
 
-// A ring of element-coloured sparks where a creature fell or a spell landed.
 export function burst(element, elementKey, count = 16) {
   if (!stageEl) return;
   const { x, y } = stagePoint(element);
   const colours = elementKey
     ? [ELEMENTS[elementKey].bright, ELEMENTS[elementKey].pale, '#fff3da']
-    : ['#ffb52e', '#ffd9a8', '#fff3da'];
+    : ['#e8a82e', '#fae4b4', '#fff3da'];
   for (let i = 0; i < count; i++) {
     const particle = document.createElement('div');
     particle.className = 'burst-particle';
-    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
-    const distance = 46 + Math.random() * 78;
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.45;
+    const distance = 44 + Math.random() * 76;
     particle.style.left = `${x}px`;
     particle.style.top = `${y}px`;
     particle.style.background = colours[i % colours.length];
     particle.style.boxShadow = `0 0 10px ${colours[i % colours.length]}`;
     particle.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
-    particle.style.setProperty('--dy', `${Math.sin(angle) * distance - 26}px`);
+    particle.style.setProperty('--dy', `${Math.sin(angle) * distance - 24}px`);
     stageEl.appendChild(particle);
     setTimeout(() => particle.remove(), 820);
   }
 }
 
-// A golden celebration rain for the victory screen.
+// Fly element echo token(s) from a dying lane slot directly into the owner's echo tray.
+export function flyEcho(fromEl, toEl, elementKey, count = 1) {
+  if (!stageEl || !fromEl || !toEl) return;
+  const from = stagePoint(fromEl);
+  const to = stagePoint(toEl);
+  const n = Math.min(count, 3);
+  for (let i = 0; i < n; i++) {
+    const token = document.createElement('div');
+    token.className = 'flying-echo';
+    token.innerHTML = elementGlyph(elementKey);
+    const ox = (i - (n - 1) / 2) * 24;
+    token.style.left = `${from.x + ox}px`;
+    token.style.top = `${from.y}px`;
+    token.style.setProperty('--tx', `${to.x - (from.x + ox)}px`);
+    token.style.setProperty('--ty', `${to.y - from.y}px`);
+    token.style.animationDelay = `${i * 80}ms`;
+    stageEl.appendChild(token);
+    setTimeout(() => token.remove(), 760 + i * 80);
+  }
+}
+
+// FLIP animation: smoothly glide a freshly rendered lane card from its previous hand rect.
+export function flipFromRect(el, prevRect) {
+  if (!el || !prevRect || !stageEl) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const stageRect = stageEl.getBoundingClientRect();
+  const scale = stageRect.width / 1280;
+  const nextRect = el.getBoundingClientRect();
+  const dx = (prevRect.left - nextRect.left) / scale;
+  const dy = (prevRect.top - nextRect.top) / scale;
+  el.style.transition = 'none';
+  el.style.transform = `translate(${dx}px, ${dy}px) scale(1.08)`;
+  void el.offsetWidth;
+  el.style.transition = 'transform 0.34s cubic-bezier(0.2, 0.9, 0.25, 1)';
+  el.style.transform = 'translate(0, 0) scale(1)';
+  setTimeout(() => {
+    el.style.transition = '';
+    el.style.transform = '';
+  }, 380);
+}
+
 export function victoryRain() {
   if (!stageEl) return;
-  for (let wave = 0; wave < 5; wave++) {
+  for (let wave = 0; wave < 4; wave++) {
     setTimeout(() => {
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 18; i++) {
         const particle = document.createElement('div');
         particle.className = 'burst-particle';
         particle.style.left = `${120 + Math.random() * 1040}px`;
-        particle.style.top = `${-10 + Math.random() * 60}px`;
-        particle.style.background = ['#ffd94e', '#ffb52e', '#fff3da', '#ff8a3c'][i % 4];
-        particle.style.boxShadow = '0 0 12px #ffb52e';
-        particle.style.setProperty('--dx', `${(Math.random() - 0.5) * 130}px`);
+        particle.style.top = `${-10 + Math.random() * 50}px`;
+        particle.style.background = ['#f3d494', '#e8a82e', '#fff3da', '#c84b31'][i % 4];
+        particle.style.boxShadow = '0 0 10px #e8a82e';
+        particle.style.setProperty('--dx', `${(Math.random() - 0.5) * 120}px`);
         particle.style.setProperty('--dy', `${430 + Math.random() * 320}px`);
         particle.style.animationDuration = '1.9s';
         stageEl.appendChild(particle);
@@ -96,7 +134,6 @@ export function victoryRain() {
   }
 }
 
-// A short table-shaking thud for heavy hero hits.
 export function shakeStage() {
   if (!stageEl) return;
   stageEl.classList.remove('stage-shake');
@@ -105,8 +142,8 @@ export function shakeStage() {
   setTimeout(() => stageEl.classList.remove('stage-shake'), 420);
 }
 
-// The big centre banner: YOUR TURN, THE ORACLE STRIKES, and so on.
-export function showBanner(text) {
+// Centre banner: YOUR TURN, MADAME PROBATE MOVES, ECHO CHAIN x2, PROPHECY BROKEN.
+export function showBanner(text, kind = '') {
   if (!stageEl) return;
   let banner = stageEl.querySelector('#banner');
   if (!banner) {
@@ -114,8 +151,9 @@ export function showBanner(text) {
     banner.id = 'banner';
     stageEl.appendChild(banner);
   }
+  banner.className = kind ? `banner-${kind}` : '';
   banner.textContent = text;
   banner.classList.remove('show');
-  void banner.offsetWidth; // restart the animation
+  void banner.offsetWidth;
   banner.classList.add('show');
 }

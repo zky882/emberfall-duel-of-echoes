@@ -1,41 +1,46 @@
-// render.js — turns game state into the table you see: hero panels with life
-// orbs and echo orbs, Madame Probate's ghost intent, both hands, the three lanes,
-// and the title / how-to / victory / defeat screens. Pure string building;
-// main.js owns input and timing.
+// render.js — pure HTML rendering for table, board-level foreseen ghost cards,
+// title screen, how-to dialog, and probate settlement deed.
 
-import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, rarityOf } from './cards.js';
-import { HERO_LIFE, canPlayCard, cardOf, effectiveCost, echoesSpentOn, legalTargets } from './rules.js';
-import { cardArt, cardBack, elementGlyph, heroPortrait } from './art.js';
+import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, rarityOf, spellPayoffText } from './cards.js';
+import {
+  DIFFICULTIES, EXECUTE_COST, HERO_LIFE, canExecute, canPlayCard, cardOf,
+  echoesSpentOn, effectiveCost, legalTargets,
+} from './rules.js';
+import { cardArt, cardBack, elementGlyph, heroPortrait, waxSealSvg } from './art.js';
+import { isMuted } from './audio.js';
 
 const HERO_INFO = {
-  player: { name: 'The Executor', title: 'you collect what the fallen leave' },
-  oracle: { name: 'Madame Probate', title: 'she has already read your will' },
+  player:  { name: 'The Executor',   title: 'collects what the fallen leave' },
+  probate: { name: 'Madame Probate', title: 'she has already read your will' },
 };
 
-const LANE_RUNES = ['I', 'II', 'III'];
+const LOT_LABELS = ['LOT I', 'LOT II', 'LOT III'];
 
-// One card face. opts may override the printed numbers for a creature in a
-// lane (fed attack, wounds) and flag states like selected or resting.
 export function cardFace(card, opts = {}) {
   const element = ELEMENTS[card.element];
   const cost = opts.cost ?? card.cost;
   const discounted = cost < card.cost;
   const rarity = rarityOf(card);
+  const longName = card.name.length >= 14 ? 'long-name' : '';
+
   const keyword = card.guard
     ? '<span class="keyword-chip guard">GUARD</span>'
     : card.swift
       ? '<span class="keyword-chip swift">SWIFT</span>'
       : card.haunt
         ? '<span class="keyword-chip haunt">HAUNT ×2</span>'
-        : rarity === 'legend'
-          ? '<span class="keyword-chip legend">★ LEGEND</span>'
+        : card.feeAura
+          ? '<span class="keyword-chip fee">FEE</span>'
           : '';
+  const legendMark = rarity === 'legend' ? '<span class="legend-star" title="Legend (cost 6+)">★</span>' : '';
+
   const stats = card.kind === 'creature'
     ? `<div class="card-stats">
          <div class="stat-badge atk ${opts.atk > card.atk ? 'boosted' : ''}"><span class="stat-icon">⚔</span>${opts.atk ?? card.atk}</div>
          <div class="stat-badge hp ${opts.hp < (opts.maxHp ?? card.hp) ? 'wounded' : ''}"><span class="stat-icon">♥</span>${opts.hp ?? card.hp}</div>
        </div>`
     : '<div class="card-stats"><div class="spell-mark">✦ SPELL ✦</div></div>';
+
   const classes = [
     'card', `el-${card.element}`, `rarity-${rarity}`,
     opts.sick ? 'sick' : '',
@@ -43,8 +48,10 @@ export function cardFace(card, opts = {}) {
     opts.playable ? 'playable' : '',
     opts.unplayable ? 'unplayable' : '',
     opts.targetable ? 'targetable' : '',
+    opts.executable ? 'executable' : '',
     opts.justPlayed ? 'just-played' : '',
-  ].join(' ');
+  ].filter(Boolean).join(' ');
+
   const style = opts.rot !== undefined
     ? ` style="--rot:${opts.rot}deg;--lift:${opts.lift ?? 0}px;z-index:${opts.z ?? 1}"`
     : '';
@@ -52,102 +59,144 @@ export function cardFace(card, opts = {}) {
     opts.handIndex !== undefined ? `data-hand-index="${opts.handIndex}"` : '',
     opts.laneSide ? `data-lane-side="${opts.laneSide}" data-lane="${opts.lane}"` : '',
     opts.uid ? `data-uid="${opts.uid}"` : '',
-  ].join(' ');
+  ].filter(Boolean).join(' ');
+
   return `<div class="${classes}"${style} ${data} title="${card.name} — ${card.text}">
     <div class="card-inner">
       <div class="card-head">
         <div class="cost-gem ${discounted ? 'discounted' : ''}">${cost}${discounted ? `<s>${card.cost}</s>` : ''}</div>
-        <div class="card-name">${card.name}</div>
+        <div class="card-name ${longName}">${card.name}${legendMark}</div>
         ${elementGlyph(card.element)}
       </div>
       <div class="card-art">${cardArt(card)}</div>
-      <div class="card-type">${elementGlyph(card.element)} ${element.name}${card.kind === 'spell' ? ' spell' : ''}${keyword}</div>
+      <div class="card-type">${elementGlyph(card.element)}<span>${element.name}${card.kind === 'spell' ? ' spell' : ''}</span>${keyword}</div>
       <div class="card-text">${card.text}</div>
       ${stats}
     </div>
     ${opts.sick ? '<div class="resting-tag">RESTING</div>' : ''}
+    ${opts.foreseenTarget ? '<div class="foreseen-target-tag">FORESEEN TARGET</div>' : ''}
+    ${opts.executable ? '<div class="execute-tag">EXECUTE · +ECHO</div>' : ''}
     ${opts.keyHint ? `<div class="hand-key">${opts.keyHint}</div>` : ''}
   </div>`;
 }
 
-function echoOrbs(state, side) {
+function echoTokens(state, side) {
   const echoes = state.heroes[side].echoes;
-  const orbs = ELEMENT_KEYS
+  const tokens = ELEMENT_KEYS
     .filter((key) => echoes[key] > 0)
-    .map((key) => `<span class="echo-orb" title="${echoes[key]} ${key} echo${echoes[key] > 1 ? 'es' : ''}">${elementGlyph(key)}${echoes[key] > 1 ? `<b>${echoes[key]}</b>` : ''}</span>`)
+    .map((key) => `<span class="echo-token el-${key}" title="${echoes[key]} ${key} echo${echoes[key] > 1 ? 'es' : ''}">${elementGlyph(key)}${echoes[key] > 1 ? `<b>×${echoes[key]}</b>` : ''}</span>`)
     .join('');
-  return orbs || '<span class="echo-none">none yet — the fallen leave them</span>';
+  return tokens || '<span class="echo-none">none owed yet</span>';
 }
 
 export function heroPanel(state, side, ui) {
   const hero = state.heroes[side];
   const info = HERO_INFO[side];
   const pips = Array.from({ length: 9 }, (_, i) =>
-    `<span class="ember-pip ${i < hero.ember ? 'lit' : ''}" style="opacity:${i < hero.maxEmber ? 1 : 0.35}"></span>`).join('');
+    `<span class="toll-pip ${i < hero.toll ? 'lit' : ''}" style="opacity:${i < hero.maxToll ? 1 : 0.28}"></span>`).join('');
   const targetable = ui.targets?.some((t) => t.side === side && t.lane === 'hero');
-  return `<section class="hero-panel ${state.turn === side && !state.winner ? 'active-turn' : ''}"
-      id="hero-${side}" data-hero-side="${side}" ${targetable ? 'style="cursor:pointer;outline:2px solid #ff5a3c"' : ''}>
+  const penaltyTag = hero.tollPenalty > 0 ? `<span class="penalty-pill">−${hero.tollPenalty} NEXT</span>` : '';
+  return `<section class="hero-panel side-${side} ${state.turn === side && !state.winner ? 'active-turn' : ''}"
+      id="hero-${side}" data-hero-side="${side}" ${targetable ? 'style="cursor:pointer;outline:2px solid #d94326"' : ''}>
     <div class="hero-top">
-      <div class="portrait">${heroPortrait(side)}<div class="life-orb" title="life">${Math.max(0, hero.life)}</div></div>
-      <div>
+      <div class="portrait">${heroPortrait(side)}<div class="life-seal" title="life ${Math.max(0, hero.life)} / ${hero.maxLife}">${Math.max(0, hero.life)}</div></div>
+      <div class="hero-meta">
         <div class="hero-name">${info.name}</div>
         <div class="hero-title">${info.title}</div>
       </div>
     </div>
     <div class="hero-stats">
-      <span class="ember-pool" title="toll: spend it to play cards">TOLL ${hero.ember}/${hero.maxEmber}</span>
-      <span class="ember-pips">${pips}</span>
+      <span class="toll-pool" title="toll: spend to play cards or Execute">TOLL ${hero.toll}/${hero.maxToll}</span>
+      <span class="toll-pips">${pips}</span>
+      ${penaltyTag}
       <span class="deck-count" title="cards left in deck">DECK ${hero.deck.length}</span>
     </div>
-    <div class="echo-row"><span class="echo-label">ECHOES<br><small>−1 cost · +1 atk</small></span><span class="echo-orbs">${echoOrbs(state, side)}</span></div>
+    <div class="echo-row"><span class="echo-label">ECHOES<br><small>−1 toll · +1 atk</small></span><span class="echo-orbs" id="echoes-${side}">${echoTokens(state, side)}</span></div>
   </section>`;
 }
 
-// The ghost of Madame Probate's next play: element shape, cost and kind.
+// Left-rail notary slip summarizing Madame Probate's hard prophecy.
 export function intentPanel(state) {
   const intent = state.intent;
   if (!intent || state.winner) {
-    return `<section id="intent"><div><h3>FORESEEN — HER NEXT PLAY</h3>
-      <p>${state.winner ? 'The duel is decided.' : 'Nothing. Its hand holds no play it loves.'}</p></div></section>`;
+    return `<section id="intent" class="notary-slip">
+      <div><h3>FORESEEN — HER NEXT PLAY</h3>
+      <p>${state.winner ? 'The estate ledger is closed.' : 'No legal opening play in her hand.'}</p></div>
+    </section>`;
   }
   const element = ELEMENTS[intent.element];
-  return `<section id="intent">
-    <div class="intent-ghost">${elementGlyph(intent.element)}<div class="intent-cost">${intent.cost}</div><div class="intent-next">NEXT</div></div>
+  const where = intent.lane != null
+    ? ` · <b>${LOT_LABELS[intent.lane]}</b>`
+    : intent.target && intent.target.lane !== 'hero'
+      ? ` · targets <b>${LOT_LABELS[intent.target.lane]}</b>`
+      : '';
+  const shownCost = intent.effectiveCost ?? intent.cost;
+  const costText = shownCost < intent.cost ? `<s>${intent.cost}</s> <b>${shownCost}</b>` : `<b>${shownCost}</b>`;
+  return `<section id="intent" class="notary-slip active-prophecy">
+    <div class="intent-ghost el-${intent.element}">${elementGlyph(intent.element)}<div class="intent-cost">${shownCost}</div><div class="intent-next">NEXT</div></div>
     <div>
       <h3>FORESEEN — HER NEXT PLAY</h3>
-      <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost <b>${intent.cost}</b>.<br>She keeps her prophecy. Plan against it.</p>
+      <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost ${costText}${where}.<br>
+      <span class="prophecy-note">She must play it. Break it for −1 toll.</span></p>
     </div>
   </section>`;
 }
 
 export function logPanel(state) {
   const lines = state.log.slice(-8).map((line) => `<div>${line}</div>`).join('');
-  return `<section id="log">${lines}</section>`;
+  return `<section id="log"><div class="log-head">LEDGER ENTRIES</div><div class="log-lines">${lines}</div></section>`;
 }
 
 export function foeHand(state) {
-  const count = state.heroes.oracle.hand.length;
+  const count = state.heroes.probate.hand.length;
   const backs = Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
-    return `<div class="card-back" style="--rot:${offset * 5}deg;--lift:${Math.abs(offset) * 4}px;z-index:${i}">${cardBack()}</div>`;
+    return `<div class="card-back" style="--rot:${offset * 4.5}deg;--lift:${Math.abs(offset) * 3.5}px;z-index:${i}">${cardBack()}</div>`;
   }).join('');
   return `<div class="foe-hand" title="Madame Probate holds ${count} cards">${backs}</div>`;
 }
 
+// On-board ghost card rendered directly inside Madame Probate's foreseen lane slot.
+function foreseenGhostCard(intent) {
+  const el = ELEMENTS[intent.element];
+  const shownCost = intent.effectiveCost ?? intent.cost;
+  const discounted = shownCost < intent.cost;
+  return `<div class="foreseen-ghost-card el-${intent.element}" title="Foreseen: ${el.name} ${intent.kind}, cost ${shownCost}. She will play this here unless broken.">
+    <div class="ghost-head">
+      <span class="ghost-cost">${shownCost}${discounted ? `<s>${intent.cost}</s>` : ''}</span>
+      <span class="ghost-label">${el.name.toUpperCase()}</span>
+    </div>
+    <div class="ghost-glyph">${elementGlyph(intent.element)}</div>
+    <div class="ghost-stamp">FORESEEN</div>
+    <div class="ghost-foot">${intent.kind.toUpperCase()} · NEXT</div>
+  </div>`;
+}
+
 export function lanesRow(state, side, ui) {
+  const intent = state.intent;
   const slots = state.lanes[side].map((creature, lane) => {
     if (!creature) {
       const targetable = ui.laneTargets?.includes(lane) && side === 'player';
-      return `<div class="lane-slot ${targetable ? 'targetable' : ''}" data-lane-side="${side}" data-lane="${lane}">
-        <div class="lane-rune">${LANE_RUNES[lane]}</div>${targetable ? '<div class="play-here">PLAY HERE</div>' : ''}</div>`;
+      const showGhost = side === 'probate' && !state.winner && intent?.kind === 'creature' && intent.lane === lane;
+      const snapBurst = ui.echoSnapshot?.side === side && ui.echoSnapshot?.lane === lane;
+      return `<div class="lane-slot ${targetable ? 'targetable' : ''} ${showGhost ? 'has-foreseen' : ''} ${snapBurst ? 'snap-origin' : ''}" data-lane-side="${side}" data-lane="${lane}">
+        <div class="lot-stamp">${LOT_LABELS[lane]}</div>
+        ${showGhost ? foreseenGhostCard(intent) : ''}
+        ${targetable ? '<div class="play-here">PLAY HERE</div>' : ''}
+        ${snapBurst ? `<div class="snap-burst el-${ui.echoSnapshot.element}"><span>${ui.echoSnapshot.badge}</span></div>` : ''}
+      </div>`;
     }
     const card = cardOf(creature);
     const targetable = ui.targets?.some((t) => t.side === side && t.lane === lane);
-    return `<div class="lane-slot" data-lane-side="${side}" data-lane="${lane}">
+    const executable = Boolean(ui.executeMode && side === 'player');
+    const foreseenTarget = !state.winner && intent?.kind === 'spell' && intent.target?.side === side && intent.target?.lane === lane;
+    return `<div class="lane-slot occupied" data-lane-side="${side}" data-lane="${lane}">
+      <div class="lot-stamp corner">${LOT_LABELS[lane]}</div>
       ${cardFace(card, {
         atk: creature.atk, hp: creature.hp, maxHp: creature.maxHp,
         sick: creature.sick, uid: creature.uid, laneSide: side, lane,
-        targetable, justPlayed: ui.justPlayedUid === creature.uid,
+        targetable, executable, foreseenTarget,
+        justPlayed: ui.justPlayedUid === creature.uid,
       })}
     </div>`;
   }).join('');
@@ -157,121 +206,172 @@ export function lanesRow(state, side, ui) {
 export function midline(state) {
   const ring = ELEMENT_KEYS.map((key) =>
     `${elementGlyph(key)}<span class="feeds-arrow">▸</span>`).join('').replace(/<span class="feeds-arrow">▸<\/span>$/, '');
+  const muted = isMuted();
   return `<div id="midline">
     <div class="rule"></div>
-    <div id="element-ring" title="Each element deals +1 damage to the next: flame burns leaf, leaf drinks wave, wave wears stone, stone smothers flame">${ring}<span>&nbsp;+1 vs next</span></div>
+    <div id="element-ring" title="Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 damage)">${ring}<span>&nbsp;+1 vs next</span></div>
     <div id="round-banner">— ROUND ${state.round} —</div>
+    <div class="mid-tools">
+      <button class="tool-btn" id="ingame-howto" title="Rules (?)" aria-label="How to play">? RULES</button>
+      <button class="tool-btn" id="mute-toggle" title="Toggle sound (M)" aria-label="Toggle sound">${muted ? '✕ MUTED' : '♪ SOUND'}</button>
+    </div>
     <div class="rule"></div>
   </div>`;
 }
 
 export function handFan(state, ui) {
   const hero = state.heroes.player;
+  const count = hero.hand.length;
+  const rotStep = count >= 7 ? 1.5 : 2.0;
   const cards = hero.hand.map((id, i) => {
     const card = CARD_BY_ID[id];
-    const offset = i - (hero.hand.length - 1) / 2;
-    const playable = !ui.busy && state.turn === 'player' && canPlayCard(state, 'player', i);
+    const offset = i - (count - 1) / 2;
+    const isSel = ui.selected === i;
+    const spend = isSel ? ui.spendEchoes !== false : true;
+    const playable = !ui.busy && state.turn === 'player' && canPlayCard(state, 'player', i, spend);
     return cardFace(card, {
       handIndex: i,
-      cost: effectiveCost(state, 'player', card),
-      rot: offset * 3.6,
-      lift: Math.abs(offset) * 6 - (ui.selected === i ? 32 : 0),
-      z: i + 1,
-      selected: ui.selected === i,
+      cost: effectiveCost(state, 'player', card, spend),
+      rot: isSel ? 0 : offset * rotStep,
+      lift: isSel ? -14 : Math.abs(offset) * 3,
+      z: isSel ? 24 : i + 1,
+      selected: isSel,
       playable,
       unplayable: !playable && state.turn === 'player' && !ui.busy,
       keyHint: i + 1,
     });
   }).join('');
-  return `<div id="hand">${cards}</div>`;
+  return `<div id="hand" class="hand-count-${count}">${cards}</div>`;
 }
 
-// The whole table. ui: {selected, targets, laneTargets, busy, justPlayedUid, hint}
-// The one-line payoff readout shown while a card is selected: exactly what
-// the echoes buy, in numbers big enough to read at thumbnail size.
 export function echoPayoff(state, ui) {
   if (ui.selected === undefined || ui.selected === null) return '';
   const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
   if (!card) return '';
-  const spent = echoesSpentOn(state, 'player', card);
-  if (spent === 0) return '';
+  const avail = echoesSpentOn(state, 'player', card, true);
+  if (avail === 0) return '';
+  const spending = ui.spendEchoes !== false;
+  const canBank = canPlayCard(state, 'player', ui.selected, false);
   const element = ELEMENTS[card.element];
-  const glyphs = elementGlyph(card.element).repeat(spent);
+  const glyphs = elementGlyph(card.element).repeat(avail);
+  const toggleBtn = `<button class="bank-toggle ${spending ? '' : 'banking'}" id="toggle-bank" ${!canBank && spending ? 'disabled title="Not enough toll without echoes"' : 'title="Toggle spending or banking echoes (B)"'}>${spending ? 'BANK [B]' : 'SPEND [B]'}</button>`;
+
+  if (!spending) {
+    return `<div id="echo-payoff" class="banking-mode"><span class="payoff-glyphs">${glyphs}</span>
+      <span>BANKING <b>${avail} ${element.name.toUpperCase()} ECHO${avail > 1 ? 'ES' : ''}</b> · PLAYING ${card.name.toUpperCase()} AT FULL COST <b>${card.cost}</b></span>
+      ${toggleBtn}</div>`;
+  }
   const gain = card.kind === 'creature'
-    ? `ENTERS AT ${card.atk + spent} ATK`
-    : `SPELL +${spent} STRONGER`;
+    ? `ENTERS AT ${card.atk + avail} ATK`
+    : spellPayoffText(card, avail);
   return `<div id="echo-payoff"><span class="payoff-glyphs">${glyphs}</span>
-    <span><b>${spent} ${element.name.toUpperCase()} ECHO${spent > 1 ? 'ES' : ''}</b> PAY FORWARD → ${card.name.toUpperCase()}:
-    COST <s>${card.cost}</s> <b>${card.cost - spent}</b> · <b>${gain}</b></span></div>`;
+    <span><b>${avail} ${element.name.toUpperCase()} ECHO${avail > 1 ? 'ES' : ''}</b> PAY FORWARD → ${card.name.toUpperCase()}:
+    COST <s>${card.cost}</s> <b>${card.cost - avail}</b> · <b>${gain}</b></span>
+    ${toggleBtn}</div>`;
+}
+
+// Optional frozen mid-animation overlay for ?shot=echo (reuses the live echo-fly tokens and banner).
+function echoSnapshotOverlay(snap) {
+  if (!snap) return '';
+  const el = ELEMENTS[snap.element];
+  const tokens = snap.tokens.map((t) =>
+    `<div class="snap-flying-token" style="left:${t.x}px;top:${t.y}px;transform:translate(-50%,-50%) scale(${t.scale})">${elementGlyph(snap.element)}</div>`,
+  ).join('');
+  return `<div class="snap-overlay" aria-hidden="true">
+    <svg class="snap-arc" viewBox="0 0 1280 800">
+      <defs>
+        <marker id="snap-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0 1 L9 5 L0 9 Z" fill="${el.bright}"/>
+        </marker>
+      </defs>
+      <path d="${snap.arcPath}" fill="none" stroke="${el.bright}" stroke-width="4" stroke-dasharray="10 7" opacity="0.92" marker-end="url(#snap-arrow)"/>
+    </svg>
+    ${tokens}
+    <div class="snap-banner">
+      <div class="snap-banner-main">${snap.banner}</div>
+      <div class="snap-banner-sub">${snap.sub}</div>
+    </div>
+  </div>`;
 }
 
 export function tableHtml(state, ui) {
+  const execReady = !ui.busy && canExecute(state, 'player');
+  const execLabel = state.heroes.player.executedThisTurn ? 'USED THIS TURN' : `${EXECUTE_COST} TOLL · +1 ECHO`;
   return `
   <div id="rail">
-    ${heroPanel(state, 'oracle', ui)}
+    ${heroPanel(state, 'probate', ui)}
     ${intentPanel(state)}
     ${logPanel(state)}
     ${heroPanel(state, 'player', ui)}
   </div>
   <div id="field">
     ${foeHand(state)}
-    ${lanesRow(state, 'oracle', ui)}
+    ${lanesRow(state, 'probate', ui)}
     ${midline(state)}
     ${lanesRow(state, 'player', ui)}
     <div id="hand-zone">
       ${echoPayoff(state, ui)}<div id="hint">${ui.hint ?? ''}</div>
       ${handFan(state, ui)}
-      <button id="end-turn" ${ui.busy || state.turn !== 'player' || state.winner ? 'disabled' : ''}>
-        END TURN<small>creatures strike · [E]</small>
-      </button>
+      <div id="action-stack">
+        <button id="execute-btn" class="${ui.executeMode ? 'active' : ''}" ${execReady ? '' : 'disabled'} title="Sacrifice an ally for 1 toll: leaves +1 bonus echo (X)">
+          ${ui.executeMode ? 'CANCEL' : 'EXECUTE'}<small>${ui.executeMode ? 'pick an ally · [Esc]' : `${execLabel} · [X]`}</small>
+        </button>
+        <button id="end-turn" ${ui.busy || state.turn !== 'player' || state.winner ? 'disabled' : ''}>
+          END TURN<small>creatures strike · [E]</small>
+        </button>
+      </div>
     </div>
-  </div>`;
+  </div>
+  ${echoSnapshotOverlay(ui.echoSnapshot)}`;
 }
 
 export function titleHtml(difficulty = 'standard') {
-  const fanIds = ['elder-treant', 'pyre-phoenix', 'obsidian-colossus', 'tide-serpent', 'cinder-titan'];
+  const fanIds = ['elder-treant', 'haunted-ledger', 'obsidian-colossus', 'receipt-phoenix', 'estate-auction'];
   const fan = fanIds.map((id, i) => {
     const offset = i - 2;
-    return cardFace(CARD_BY_ID[id], { rot: offset * 7, lift: Math.abs(offset) * 13, z: 5 - Math.abs(offset) });
+    return cardFace(CARD_BY_ID[id], { rot: offset * 5.2, lift: Math.abs(offset) * 10, z: 5 - Math.abs(offset) });
   }).join('');
-  const ring = ELEMENT_KEYS.map((key) => `${elementGlyph(key)}<span class="feeds-arrow">▸</span>`).join('')
-    .replace(/<span class="feeds-arrow">▸<\/span>$/, '');
   return `<div class="screen" id="title-screen">
-    <h1 class="game-logo">THE DEAD<br>PAY FORWARD</h1>
-    <div class="game-subtitle">ECHOES · FORESIGHT · THREE LANES</div>
-    <div class="title-ring">${ring}</div>
-    <p class="title-tagline">When your creature dies it leaves an <b>echo</b>: your next card of that element costs <b>1 less</b> and hits <b>+1 harder</b> per echo.<br>
-    Madame Probate's next play is <b>foreseen</b> — she has read your will. Out-plan her.</p>
-    <div class="title-fan">${fan}</div>
-    <div class="difficulty-row" role="group" aria-label="difficulty">
-      <span class="difficulty-label">MADAME PROBATE</span>
-      ${[['gentle', 'GENTLE · 20 life'], ['standard', 'STANDARD · 24 life'], ['ruthless', 'RUTHLESS · 27 life']]
-        .map(([key, label]) => `<button class="difficulty-button ${difficulty === key ? 'chosen' : ''}" data-difficulty="${key}">${label}</button>`).join('')}
+    <div class="title-ledger-frame">
+      <div class="title-kicker">PROBATE COURT · THREE-LOT DUEL</div>
+      <h1 class="game-logo">THE DEAD PAY FORWARD</h1>
+      <div class="hook-strip" aria-label="Core rule">
+        <div class="hook-step"><span class="hook-num">I</span><b>FALL OR EXECUTE</b><small>a creature dies</small></div>
+        <span class="hook-arrow">➔</span>
+        <div class="hook-step"><span class="hook-num">II</span><b>ECHO OWED</b><small class="hook-glyphs">${elementGlyph('flame')}${elementGlyph('wave')}${elementGlyph('leaf')}${elementGlyph('stone')}</small></div>
+        <span class="hook-arrow">➔</span>
+        <div class="hook-step"><span class="hook-num">III</span><b>−1 TOLL · +1 ATK</b><small>feeds next same-element card</small></div>
+      </div>
+      <div class="title-fan">${fan}</div>
+      <div class="difficulty-row" role="group" aria-label="difficulty">
+        <span class="difficulty-label">MADAME PROBATE</span>
+        ${[['gentle', 'GENTLE · 20'], ['standard', 'STANDARD · 24'], ['ruthless', 'RUTHLESS · 27']]
+          .map(([key, label]) => `<button class="difficulty-button ${difficulty === key ? 'chosen' : ''}" data-difficulty="${key}">${label}</button>`).join('')}
+      </div>
+      <div class="menu-buttons">
+        <button class="big-button" id="play-button">OPEN THE LEDGER</button>
+        <button class="big-button secondary" id="howto-button">HOW TO PLAY</button>
+      </div>
+      <div class="title-controls"><b>Click</b> card → lot/target &nbsp;·&nbsp; <b>X</b> execute ally &nbsp;·&nbsp; <b>B</b> bank/spend echo &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>M</b> mute</div>
     </div>
-    <div class="menu-buttons">
-      <button class="big-button" id="play-button">⚔ &nbsp;OPEN THE LEDGER</button>
-      <button class="big-button secondary" id="howto-button">HOW TO PLAY</button>
-    </div>
-    <div class="feature-chips"><span>23-card pool</span><span>echo inheritance</span><span>foreseen AI</span><span>3 difficulties</span><span>keyboard + mouse</span></div>
-    <div class="title-controls"><b>Mouse</b> click a card, then a lane or target &nbsp;·&nbsp; <b>1–8</b> select &nbsp;·&nbsp; <b>← →</b> aim &nbsp;·&nbsp; <b>Enter</b> play &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>M</b> mute</div>
   </div>`;
 }
 
-export function howtoHtml() {
-  const glyph = (key) => elementGlyph(key);
+export function howtoHtml(difficulty = 'standard') {
+  const g = (key) => elementGlyph(key);
+  const probateLife = DIFFICULTIES[difficulty]?.probateLife ?? HERO_LIFE;
   return `<div class="screen dimmed" id="howto-screen">
     <div class="howto-panel">
-      <h2>HOW TO PLAY</h2>
+      <h2>LEDGER RULES</h2>
       <div class="howto-grid">
-        <div><h3>THE DUEL</h3><p>You and the Madame Probate each guard <b>${HERO_LIFE} life</b> across <b>three lanes</b>. Reduce Madame Probate to 0 before it does the same to you.</p></div>
-        <div><h3>YOUR TURN</h3><p>Draw a card, gain toll (grows by 1 each turn, to 9), and play creatures into empty lanes and spells from your hand. Press <b>END TURN</b> and your ready creatures strike.</p></div>
-        <div><h3>STRIKES</h3><p>A creature hits the foe across its lane, or the enemy hero if the lane is open — unless a <b>GUARD</b> creature stands, which takes the blow. Struck creatures strike back. New creatures rest a turn unless <b>SWIFT</b>.</p></div>
-        <div><h3>ECHOES — THE HEART</h3><p>When your creature falls it pays forward an <b>echo</b> of its element ${glyph('flame')}${glyph('wave')}${glyph('leaf')}${glyph('stone')}. Echoes discount your next card of that element by 1 each, and feed it: creatures enter with <b>+1 attack per echo</b>, spells grow stronger. Losing a creature is never only a loss.</p></div>
-        <div><h3>ELEMENTS FEED</h3><p>${glyph('flame')} Flame burns ${glyph('leaf')} Leaf, Leaf drinks ${glyph('wave')} Wave, Wave wears ${glyph('stone')} Stone, Stone smothers Flame. Feeding on a foe deals <b>+1 damage</b>.</p></div>
-        <div><h3>HAUNTS &amp; AUCTIONS</h3><p>A <b>HAUNT</b> creature leaves <b>two</b> echoes when it falls. <b>Estate Auction</b> hammers every enemy creature at once. Legends (★, cost 6+) wear gold foil.</p></div>
-        <div><h3>THE FORESEEN PLAY</h3><p>Madame Probate's next card is shown as a <b>ghost</b> — its element, cost and kind. She keeps her prophecy. Hold a removal spell, raise a Guard, or race it: you always know what is coming.</p></div>
+        <div><h3>THE DUEL</h3><p>Your <b>${HERO_LIFE} life</b> against Madame Probate's <b>${probateLife} life</b> (${DIFFICULTIES[difficulty]?.label ?? 'Standard'}) across <b>three lots</b>. Settle her balance to 0 first.</p></div>
+        <div><h3>ECHOES — PAID FORWARD</h3><p>When a creature dies it leaves an <b>echo</b> ${g('flame')}${g('wave')}${g('leaf')}${g('stone')}. Matching-element cards cost <b>−1 toll</b> and gain <b>+1 attack</b> (or spell power) per echo. Press <b>B</b> to bank echoes for later.</p></div>
+        <div><h3>EXECUTE (1 TOLL)</h3><p>Once per turn, press <b>EXECUTE [X]</b> to sacrifice one of your creatures for <b>+1 bonus echo</b> (2 total, or 3 from a <b>Haunt</b>). Great for unlocking chains or breaking her prophecy.</p></div>
+        <div><h3>FORESEEN PROPHECY</h3><p>Madame Probate's next card appears as a <b>ghost on the board</b>. She must play it if legal. If you deny her target or play, her prophecy <b>breaks</b> and she loses <b>1 toll</b> next turn.</p></div>
+        <div><h3>STRIKES &amp; KEYWORDS</h3><p>Press <b>END TURN [E]</b> to strike across each lot. Open lots hit the enemy hero unless a <b>GUARD</b> intercepts. New creatures rest unless <b>SWIFT</b>. <b>HAUNT ×2</b> leaves two echoes.</p></div>
+        <div><h3>ELEMENTS FEED</h3><p>${g('flame')} Flame burns ${g('leaf')} Leaf, Leaf drinks ${g('wave')} Wave, Wave wears ${g('stone')} Stone, Stone smothers Flame — dealing <b>+1 damage</b> in combat.</p></div>
       </div>
-      <div class="menu-buttons"><button class="big-button" id="howto-close">TO THE DUEL</button></div>
+      <div class="menu-buttons"><button class="big-button" id="howto-close">RETURN TO TABLE</button></div>
     </div>
   </div>`;
 }
@@ -280,35 +380,49 @@ export function endHtml(state) {
   const won = state.winner === 'player';
   const stats = state.stats.player;
   const life = Math.max(0, state.heroes.player.life);
-  const grade = !won ? '—'
+  const diffLabel = DIFFICULTIES[state.difficulty]?.label ?? 'Standard';
+  const grade = !won ? '✕'
     : life >= 16 && state.round <= 9 ? 'S'
     : life >= 10 ? 'A' : life >= 5 ? 'B' : 'C';
+
   const seals = [
     ['FIRST INHERITANCE', stats.echoesKindled >= 1],
-    [`CHAIN ×${Math.max(2, stats.biggestChain)}`, stats.biggestChain >= 2],
+    [`ECHO CHAIN ×${Math.max(2, stats.biggestChain)}`, stats.biggestChain >= 2],
+    ['EXECUTOR\'S HAND', stats.executed >= 1],
+    ['PROPHECY BREAKER', stats.propheciesBroken >= 1],
     ['GIANT ACCOUNT', stats.dealt >= 25],
     ['UNTOUCHED ESTATE', won && life >= 16],
-    ['SWIFT SETTLEMENT', won && state.round <= 8],
-  ].filter(([, earned]) => earned).map(([label]) => `<span class="seal">✦ ${label}</span>`).join('');
-  const stat = (value, label) => `<div class="end-stat"><div class="value">${value}</div><div class="label">${label}</div></div>`;
+  ].filter(([, earned]) => earned).slice(0, 4).map(([label]) => `<span class="seal">✦ ${label}</span>`).join('');
+
+  const row = (label, value) =>
+    `<div class="deed-row"><span class="deed-k">${label}</span><span class="deed-dots"></span><span class="deed-v">${value}</span></div>`;
+
   return `<div class="screen dimmed" id="end-screen">
-    <h1 class="end-title ${won ? 'victory' : 'defeat'}">${won ? 'VICTORY' : 'DEFEAT'}</h1>
-    <p class="end-line">${won
-      ? 'Madame Probate closes her ledger and signs it over. The estate is yours.'
-      : 'Your account is settled in full — but the dead still owe you echoes. Duel again.'}</p>
-    ${won ? `<div class="grade-seal" title="settlement grade">${grade}</div>` : ''}
-    <div class="end-stats">
-      ${stat(state.round, 'ROUNDS')}
-      ${stat(stats.dealt, 'DAMAGE DEALT')}
-      ${stat(stats.echoesKindled, 'ECHOES PAID FORWARD')}
-      ${stat(Math.max(0, state.heroes.player.life), 'LIFE LEFT')}
+    <div class="settlement-deed ${won ? 'deed-win' : 'deed-loss'}">
+      <div class="deed-seal-wrap" title="settlement grade">${waxSealSvg(grade, !won)}</div>
+      <div class="deed-header">
+        <div class="deed-folio">PROBATE COURT · ${diffLabel.toUpperCase()} DOCKET · ROUND ${state.round}</div>
+        <h1 class="deed-title ${won ? 'victory' : 'defeat'}">${won ? 'ESTATE SETTLED' : 'ACCOUNT CLOSED'}</h1>
+        <p class="deed-sub">${won
+          ? 'PAID IN FULL — Madame Probate closes her ledger and signs the estate over.'
+          : 'DELINQUENT — Your account is foreclosed, yet the dead still owe you echoes.'}</p>
+      </div>
+      <div class="deed-ledger">
+        ${row('Rounds Settled', state.round)}
+        ${row('Damage Collected', stats.dealt)}
+        ${row('Echoes Paid Forward', stats.echoesKindled)}
+        ${row('Biggest Echo Chain', stats.biggestChain > 0 ? `×${stats.biggestChain}` : '—')}
+        ${row('Allies Executed', stats.executed)}
+        ${stats.propheciesBroken > 0 ? row('Prophecies Broken', stats.propheciesBroken) : ''}
+        ${row('Executor Balance', `${life} / ${state.heroes.player.maxLife}`)}
+      </div>
+      ${seals ? `<div class="seal-row">${seals}</div>` : ''}
+      <div class="menu-buttons end-buttons">
+        <button class="big-button" id="rematch-button">DUEL AGAIN</button>
+        <button class="big-button secondary" id="title-button">TITLE</button>
+      </div>
+      <div class="deed-foot">press <b>R</b> for a rematch</div>
     </div>
-    ${seals ? `<div class="seal-row">${seals}</div>` : ''}
-    <div class="menu-buttons end-buttons">
-      <button class="big-button" id="rematch-button">↻ &nbsp;DUEL AGAIN</button>
-      <button class="big-button secondary" id="title-button">TITLE</button>
-    </div>
-    <div class="title-controls">press <b>R</b> for a rematch</div>
   </div>`;
 }
 

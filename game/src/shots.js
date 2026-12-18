@@ -1,92 +1,101 @@
-// shots.js — deterministic poses for the entry's screenshots (?shot=title,
-// ?shot=play, ?shot=win, ?shot=loss). Each pose is a real game state rendered
-// by the real table: a mid-duel moment chosen to show hands, lanes, echoes,
-// the foreseen intent and readable card numbers all at once.
+// shots.js — reproducible screenshot states derived by replaying real legal turns
+// from seed 586 (Standard difficulty). Zero hand-fabricated board states.
 
-import { buildDeck } from './cards.js';
-import { makeRng, newGame } from './rules.js';
+import { CARD_BY_ID } from './cards.js';
+import { emptyLanes, executeAlly, newGame } from './rules.js';
+import { foreseeIntent, takeAiTurn } from './ai.js';
 
-let uid = 100;
-function creature(id, atk, hp, maxHp = hp, sick = false) {
-  return { uid: ++uid, id, atk, hp, maxHp, sick, bornRound: 4 };
-}
+const CANONICAL_SEED = 586;
 
-function deckOf(seed, count) {
-  return buildDeck(makeRng(seed)).slice(0, count);
-}
-
-// Round 6, mid-duel: the Warden is about to feed two flame echoes into a
-// Pyre Phoenix while Madame Probate foresees an 8-cost Stone creature.
-function midDuel(seed) {
-  const state = newGame(seed);
-  state.round = 6;
-  state.turn = 'player';
-  state.winner = null;
-
-  Object.assign(state.heroes.player, {
-    life: 17, ember: 6, maxEmber: 7, turnsTaken: 6,
-    deck: deckOf(seed + 1, 14),
-    hand: ['pyre-phoenix', 'estate-auction', 'haunted-ledger', 'call-the-debt', 'last-will', 'cinder-imp'],
-    echoes: { flame: 2, wave: 0, leaf: 1, stone: 0 },
-  });
-  Object.assign(state.heroes.oracle, {
-    life: 14, ember: 0, maxEmber: 6, turnsTaken: 5,
-    deck: deckOf(seed + 2, 13),
-    hand: ['obsidian-colossus', 'undertow', 'granite-ram', 'renewing-rain', 'thorn-cub'],
-    echoes: { flame: 0, wave: 1, leaf: 0, stone: 0 },
-  });
-
-  state.lanes.oracle = [
-    creature('frost-revenant', 4, 5),
-    creature('thorn-cub', 2, 3),
-    null,
-  ];
-  state.lanes.player = [
-    creature('ember-hound', 5, 2), // fed by two echoes when played
-    creature('grove-stag', 4, 3, 5), // wounded in the last exchange
-    null, // the open lane the Phoenix is about to take
-  ];
-  state.intent = { cardId: 'obsidian-colossus', element: 'stone', cost: 8, kind: 'creature' };
-  state.stats = {
-    player: { dealt: 16, echoesKindled: 5, cardsPlayed: 8, biggestChain: 2 },
-    oracle: { dealt: 13, echoesKindled: 4, cardsPlayed: 8, biggestChain: 1 },
-  };
-  state.log = [
-    'Granite Ram hits Grove Stag for 4, takes 4 back.',
-    'Granite Ram falls — and pays forward a stone echo.',
-    'Madame Probate plays Thorn Cub (2/3) in lane 2.',
-    'Frost Revenant strikes you for 4.',
-    'Match Imp falls — and pays forward a flame echo.',
-    'Your turn. Two flame echoes are owed to you.',
-  ];
+// Replay a real Standard duel up to the start of targetRound (player turn) or end of duel.
+function replayDuel(seed, stopRound = null) {
+  const state = newGame(seed, 'standard');
+  state.intent = foreseeIntent(state);
+  let safety = 0;
+  while (!state.winner && safety++ < 60) {
+    if (stopRound !== null && state.turn === 'player' && state.round === stopRound) {
+      return state;
+    }
+    const events = [];
+    takeAiTurn(state, state.turn, events);
+    if (!state.winner && state.turn === 'player') {
+      state.intent = foreseeIntent(state);
+    }
+  }
   return state;
 }
 
-function finishedDuel(seed, winner) {
-  const state = midDuel(seed);
-  state.winner = winner;
-  state.round = winner === 'player' ? 9 : 8;
-  state.heroes.player.life = winner === 'player' ? 11 : 0;
-  state.heroes.oracle.life = winner === 'player' ? 0 : 6;
-  state.stats.player = winner === 'player'
-    ? { dealt: 31, echoesKindled: 9, cardsPlayed: 15, biggestChain: 3 }
-    : { dealt: 22, echoesKindled: 7, cardsPlayed: 13, biggestChain: 2 };
-  state.intent = null;
-  return state;
-}
+export function stagedShot(shot, seed = CANONICAL_SEED) {
+  const duelSeed = Number.isFinite(seed) && seed !== 20261218 ? seed : CANONICAL_SEED;
 
-export function stagedShot(shot, seed) {
   if (shot === 'title') {
-    const state = newGame(seed);
+    const state = replayDuel(duelSeed, 4);
     return { state, screen: 'title', ui: {} };
   }
-  if (shot === 'win') return { state: finishedDuel(seed, 'player'), screen: 'end', ui: { busy: true } };
-  if (shot === 'loss') return { state: finishedDuel(seed, 'oracle'), screen: 'end', ui: { busy: true } };
-  // 'play' — the cover: Phoenix selected, open lane glowing, intent foreseen.
+
+  if (shot === 'echo') {
+    // Round 3 of the same duel: legally execute Pebble Golem in Lot III to gain +2 Stone echoes,
+    // immediately discounting Obsidian Colossus (8->6) and Estate Auction (4->2) in hand.
+    const state = replayDuel(duelSeed, 3);
+    const events = [];
+    executeAlly(state, 'player', 2, events);
+    return {
+      state,
+      screen: 'game',
+      ui: {
+        selected: null,
+        spendEchoes: true,
+        laneTargets: null,
+        busy: false,
+        echoSnapshot: {
+          side: 'player',
+          lane: 2,
+          element: 'stone',
+          badge: 'EXECUTED · +2 ECHOES',
+          banner: 'THE DEAD PAY FORWARD',
+          sub: 'PEBBLE GOLEM EXECUTED → +2 STONE ECHOES · OBSIDIAN COLOSSUS 8→6 · ESTATE AUCTION 4→2',
+          arcPath: 'M 950 436 Q 550 538 206 746',
+          tokens: [
+            { x: 838, y: 472, scale: 1.08 },
+            { x: 300, y: 696, scale: 0.94 },
+          ],
+        },
+      },
+      hint: 'Execute pays 1 toll to sacrifice an ally for +1 bonus echo — discounting matching cards in hand.',
+    };
+  }
+
+  if (shot === 'win') {
+    const state = replayDuel(duelSeed, null);
+    return { state, screen: 'end', ui: { busy: true } };
+  }
+
+  if (shot === 'loss') {
+    // Find a natural loss seed if explicitly requested via ?shot=loss.
+    let s = replayDuel(duelSeed + 1, null);
+    for (let k = 1; k < 25 && s.winner !== 'probate'; k++) {
+      s = replayDuel(duelSeed + k, null);
+    }
+    return { state: s, screen: 'end', ui: { busy: true } };
+  }
+
+  // Default ('play' / 1-cover.jpg): Round 4 of the same duel.
+  // Player holds 3 Stone echoes and selects Obsidian Colossus (8->5 toll, enters at 12 ATK)
+  // while Madame Probate legally foresees a 5-cost Flame creature in Lot I.
+  const state = replayDuel(duelSeed, 4);
+  const idx = state.heroes.player.hand.indexOf('obsidian-colossus');
+  const selected = idx >= 0 ? idx : 0;
+  const card = CARD_BY_ID[state.heroes.player.hand[selected]];
   return {
-    state: midDuel(seed),
+    state,
     screen: 'game',
-    ui: { selected: 0, laneTargets: [2], targets: null, busy: false },
-    hint: 'Choose a lane for the Receipt Phoenix — swift, and fed by the dead.',
+    ui: {
+      selected,
+      spendEchoes: true,
+      laneTargets: emptyLanes(state, 'player'),
+      targets: null,
+      busy: false,
+    },
+    hint: `Choose Lot II for ${card.name} — 3 Stone echoes drop its cost from 8 to 5 and boost it to 12 ATK.`,
   };
 }

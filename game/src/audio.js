@@ -1,5 +1,4 @@
-// audio.js — THE DEAD PAY FORWARD's sound, synthesised live with WebAudio: card slides,
-// ember chimes, strikes and the win flourish. No audio files at all.
+// audio.js — live WebAudio synthesis for card slides, strikes, execute, prophecy, and win/loss cues.
 
 let context = null;
 let muted = false;
@@ -23,7 +22,6 @@ export function isMuted() {
   return muted;
 }
 
-// One shaped oscillator note.
 function tone({ freq, end = null, type = 'sine', at = 0, length = 0.18, gain = 0.16 }) {
   const ctx = ensureContext();
   if (!ctx || muted) return;
@@ -41,7 +39,6 @@ function tone({ freq, end = null, type = 'sine', at = 0, length = 0.18, gain = 0
   osc.stop(start + length + 0.05);
 }
 
-// A short burst of filtered noise: paper, ash, impact.
 function noise({ at = 0, length = 0.14, gain = 0.1, from = 2400, to = 500 }) {
   const ctx = ensureContext();
   if (!ctx || muted) return;
@@ -68,6 +65,7 @@ const ELEMENT_PITCH = { flame: 587, wave: 440, leaf: 523, stone: 349 };
 export const sfx = {
   draw() { noise({ length: 0.09, gain: 0.05, from: 3200, to: 1400 }); },
   select() { tone({ freq: 740, type: 'triangle', length: 0.07, gain: 0.06 }); },
+  bankToggle() { tone({ freq: 620, end: 490, type: 'triangle', length: 0.08, gain: 0.06 }); },
   play() {
     noise({ length: 0.13, gain: 0.11, from: 1800, to: 420 });
     tone({ freq: 196, end: 98, type: 'triangle', length: 0.2, gain: 0.14 });
@@ -91,6 +89,19 @@ export const sfx = {
     noise({ length: 0.3, gain: 0.09, from: 1200, to: 240 });
     tone({ freq: base, at: 0.05, length: 0.42, gain: 0.1 });
     tone({ freq: base * 2, at: 0.12, length: 0.4, gain: 0.06 });
+  },
+  execute(element) {
+    // Gavel strike + double echo chime.
+    noise({ length: 0.12, gain: 0.16, from: 1100, to: 260 });
+    tone({ freq: 165, end: 82, type: 'triangle', length: 0.22, gain: 0.14 });
+    const base = ELEMENT_PITCH[element] ?? 523;
+    tone({ freq: base, at: 0.08, type: 'triangle', length: 0.3, gain: 0.1 });
+    tone({ freq: base * 1.5, at: 0.16, type: 'triangle', length: 0.32, gain: 0.09 });
+  },
+  prophecyBroken() {
+    noise({ length: 0.2, gain: 0.12, from: 3800, to: 800 });
+    tone({ freq: 659, end: 494, type: 'sawtooth', length: 0.18, gain: 0.08 });
+    tone({ freq: 880, at: 0.1, type: 'triangle', length: 0.35, gain: 0.1 });
   },
   chain(count) {
     for (let i = 0; i < Math.min(count, 4); i++) {

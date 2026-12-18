@@ -1,20 +1,20 @@
-// rules.js — the pure rules of THE DEAD PAY FORWARD. No DOM, no timers: the browser UI
-// and the headless balance simulator drive exactly the same functions.
-// Every mutating call appends animation-ready events to a list it is given.
+// rules.js — pure game rules (no DOM, no timers). Shared by browser UI and game/tools/sim.js.
+// Mutating functions append structured events to the events array for animation playback.
 
-import { CARD_BY_ID, FEEDS_ON, buildDeck } from './cards.js';
+import { CARD_BY_ID, ELEMENT_KEYS, FEEDS_ON, buildDeck, spellValue } from './cards.js';
 
 export const HERO_LIFE = 24;
 export const OPENING_HAND = 5;
 export const HAND_LIMIT = 8;
 export const LANE_COUNT = 3;
-export const EMBER_CAP = 9;
+export const TOLL_CAP = 9;
+export const EXECUTE_COST = 1;
 
 export function otherSide(side) {
-  return side === 'player' ? 'oracle' : 'player';
+  return side === 'player' ? 'probate' : 'player';
 }
 
-// Small deterministic random source (mulberry32) so a seed replays a game.
+// Mulberry32 PRNG for reproducible duels and screenshots.
 export function makeRng(seed) {
   let a = seed >>> 0;
   return function rng() {
@@ -26,60 +26,59 @@ export function makeRng(seed) {
   };
 }
 
-function freshHero(deck) {
+function freshHero(deck, maxLife = HERO_LIFE) {
   return {
-    life: HERO_LIFE,
-    ember: 0,
-    maxEmber: 2, // grows by 1 at the start of each own turn, to EMBER_CAP
+    life: maxLife,
+    maxLife,
+    toll: 0,
+    maxToll: 2, // grows by 1 at start of each own turn, up to TOLL_CAP
+    tollPenalty: 0, // applied when a foreseen prophecy is broken
     deck,
     hand: [],
     echoes: { flame: 0, wave: 0, leaf: 0, stone: 0 },
     fatigue: 0,
     turnsTaken: 0,
+    executedThisTurn: false,
   };
 }
 
-// A new duel. The player moves first; Madame Probate, moving second, starts with
-// one extra card so the first move is not free. (Balance-simulated: with an
-// extra echo as well the second player won 65% of AI-vs-AI games; with the
-// extra card alone the split is close to even, and the human also sees the
-// Oracle's foreseen intent, which the simulator's stand-in cannot use.)
 export const DIFFICULTIES = {
-  gentle:   { label: 'Gentle',   oracleLife: 20, threshold: 2.3, noise: 0.9,  prophecyBias: 0.8 },
-  standard: { label: 'Standard', oracleLife: 24, threshold: 1.0, noise: 0.35, prophecyBias: 1.6 },
-  ruthless: { label: 'Ruthless', oracleLife: 27, threshold: 0.55, noise: 0.08, prophecyBias: 2.4 },
+  gentle:   { label: 'Gentle',   probateLife: 20, threshold: 2.3,  noise: 0.85 },
+  standard: { label: 'Standard', probateLife: 24, threshold: 1.0,  noise: 0.3  },
+  ruthless: { label: 'Ruthless', probateLife: 27, threshold: 0.55, noise: 0.08 },
 };
 
 export function newGame(seed, difficulty = 'standard') {
+  const diff = DIFFICULTIES[difficulty] ? difficulty : 'standard';
   const rng = makeRng(seed);
+  const probateLife = DIFFICULTIES[diff].probateLife;
   const state = {
     seed,
-    difficulty: DIFFICULTIES[difficulty] ? difficulty : 'standard',
+    difficulty: diff,
     rng,
     round: 1,
     turn: 'player',
     winner: null,
     heroes: {
-      player: freshHero(buildDeck(rng)),
-      oracle: freshHero(buildDeck(rng)),
+      player: freshHero(buildDeck(rng, 'player'), HERO_LIFE),
+      probate: freshHero(buildDeck(rng, 'probate'), probateLife),
     },
     lanes: {
       player: [null, null, null],
-      oracle: [null, null, null],
+      probate: [null, null, null],
     },
-    intent: null, // Madame Probate's foreseen next play, set by ai.js
+    intent: null, // Madame Probate's foreseen play: { cardId, element, cost, kind, lane, target }
     log: [],
     stats: {
-      player: { dealt: 0, echoesKindled: 0, cardsPlayed: 0, biggestChain: 0 },
-      oracle: { dealt: 0, echoesKindled: 0, cardsPlayed: 0, biggestChain: 0 },
+      player:  { dealt: 0, echoesKindled: 0, cardsPlayed: 0, biggestChain: 0, executed: 0, propheciesBroken: 0 },
+      probate: { dealt: 0, echoesKindled: 0, cardsPlayed: 0, biggestChain: 0, executed: 0, propheciesBroken: 0 },
     },
     uidCounter: 0,
   };
-  state.heroes.oracle.life = DIFFICULTIES[state.difficulty].oracleLife;
   const opening = [];
   drawCards(state, 'player', OPENING_HAND, opening);
-  drawCards(state, 'oracle', OPENING_HAND + 1, opening);
-  logLine(state, 'The duel begins. Your move, Executor. The dead are already paying.');
+  drawCards(state, 'probate', OPENING_HAND + 1, opening);
+  logLine(state, 'Ledger opened. Your move, Executor.');
   startTurn(state, 'player', opening);
   return state;
 }
@@ -93,13 +92,14 @@ export function cardOf(creature) {
   return CARD_BY_ID[creature.id];
 }
 
-// Echoes of a card's own element discount it, one ember each, and are spent.
-export function echoesSpentOn(state, side, card) {
+// Echoes of matching element discount cost by 1 each (optional when spendEchoes is false).
+export function echoesSpentOn(state, side, card, spendEchoes = true) {
+  if (!spendEchoes) return 0;
   return Math.min(state.heroes[side].echoes[card.element], card.cost);
 }
 
-export function effectiveCost(state, side, card) {
-  return card.cost - echoesSpentOn(state, side, card);
+export function effectiveCost(state, side, card, spendEchoes = true) {
+  return card.cost - echoesSpentOn(state, side, card, spendEchoes);
 }
 
 export function emptyLanes(state, side) {
@@ -110,8 +110,6 @@ export function emptyLanes(state, side) {
   return lanes;
 }
 
-// Targets a spell may legally choose, as {side, lane} with lane 'hero' for
-// a hero. Empty for untargeted spells.
 export function legalTargets(state, side, card) {
   const foe = otherSide(side);
   const targets = [];
@@ -134,15 +132,55 @@ export function legalTargets(state, side, card) {
   return targets;
 }
 
-export function canPlayCard(state, side, handIndex) {
+export function canPlayCard(state, side, handIndex, spendEchoes = true) {
   if (state.winner || state.turn !== side) return false;
   const hero = state.heroes[side];
   const card = CARD_BY_ID[hero.hand[handIndex]];
   if (!card) return false;
-  if (hero.ember < effectiveCost(state, side, card)) return false;
+  if (hero.toll < effectiveCost(state, side, card, spendEchoes)) return false;
   if (card.kind === 'creature') return emptyLanes(state, side).length > 0;
   if (card.target === 'allEnemies') return state.lanes[otherSide(side)].some(Boolean);
   if (card.target && card.target !== 'none') return legalTargets(state, side, card).length > 0;
+  return true;
+}
+
+// Executor skill: pay 1 toll (once per turn) to sacrifice an ally for +1 bonus echo.
+export function canExecute(state, side) {
+  if (state.winner || state.turn !== side) return false;
+  const hero = state.heroes[side];
+  if (hero.executedThisTurn || hero.toll < EXECUTE_COST) return false;
+  return state.lanes[side].some(Boolean);
+}
+
+export function executeAlly(state, side, lane, events) {
+  if (!canExecute(state, side)) return false;
+  const creature = state.lanes[side][lane];
+  if (!creature) return false;
+  const hero = state.heroes[side];
+  const card = cardOf(creature);
+  hero.toll -= EXECUTE_COST;
+  hero.executedThisTurn = true;
+  state.stats[side].executed += 1;
+
+  state.lanes[side][lane] = null;
+  const left = (card.haunt ? 2 : 1) + 1; // Execute grants +1 bonus echo
+  hero.echoes[card.element] += left;
+  state.stats[side].echoesKindled += left;
+  events.push({ type: 'execute', side, lane, cardId: creature.id, element: card.element, echoes: left });
+  logLine(state, `${sideName(side)} execute${side === 'player' ? '' : 's'} ${card.name} — ${left} ${card.element} echoes paid forward.`);
+
+  if (card.onDeath === 'draw') {
+    logLine(state, `${card.name}'s last will is read: ${sideName(side)} draw${side === 'player' ? '' : 's'} a card.`);
+    drawCards(state, side, 1, events);
+  }
+  // Probate Fee aura: whenever player executes an ally, Madame Probate mends 2.
+  const foe = otherSide(side);
+  for (const c of state.lanes[foe]) {
+    if (c && cardOf(c).feeAura) {
+      const healed = mendHero(state, foe, 2, events);
+      if (healed > 0) logLine(state, `Probate Fee collects ${healed} life for ${sideName(foe)}.`);
+    }
+  }
   return true;
 }
 
@@ -153,13 +191,13 @@ export function drawCards(state, side, count, events) {
     if (hero.deck.length === 0) {
       hero.fatigue += 1;
       damageHero(state, side, hero.fatigue, events, 'fatigue');
-      logLine(state, `${sideName(side)} reaches for a card that is not there. Fatigue ${hero.fatigue}.`);
+      logLine(state, `${sideName(side)} draws from an empty ledger. Fatigue ${hero.fatigue}.`);
       continue;
     }
     const id = hero.deck.pop();
     if (hero.hand.length >= HAND_LIMIT) {
       events.push({ type: 'burn', side, cardId: id });
-      logLine(state, `${sideName(side)}'s hand is full — ${CARD_BY_ID[id].name} burns away.`);
+      logLine(state, `${sideName(side)}'s hand is full — ${CARD_BY_ID[id].name} burns.`);
     } else {
       hero.hand.push(id);
       events.push({ type: 'draw', side, cardId: id });
@@ -178,35 +216,35 @@ function damageHero(state, side, amount, events, cause) {
   if (hero.life <= 0 && !state.winner) {
     state.winner = otherSide(side);
     events.push({ type: 'win', side: state.winner });
-    logLine(state, state.winner === 'player' ? 'Madame Probate signs the ledger over. You win!' : 'Your account is settled in full. Madame Probate wins.');
+    logLine(state, state.winner === 'player'
+      ? 'Madame Probate signs the ledger over. Estate settled.'
+      : 'Your account is closed. Madame Probate claims the estate.');
   }
 }
 
 function mendHero(state, side, amount, events) {
   const hero = state.heroes[side];
-  const healed = Math.min(amount, HERO_LIFE - hero.life);
+  const healed = Math.min(amount, Math.max(0, hero.maxLife - hero.life));
   hero.life += healed;
   if (healed > 0) events.push({ type: 'mend', side, amount: healed });
   return healed;
 }
 
-// Remove every creature at 0 health or below; each death kindles an echo of
-// its element for its owner — the heart of the game.
 export function reapTheDead(state, events) {
-  for (const side of ['player', 'oracle']) {
+  for (const side of ['player', 'probate']) {
     state.lanes[side].forEach((creature, lane) => {
       if (creature && creature.hp <= 0) {
         state.lanes[side][lane] = null;
         const card = cardOf(creature);
-        const left = card.haunt ? 2 : 1; // a Haunt pays forward twice
+        const left = card.haunt ? 2 : 1;
         state.heroes[side].echoes[card.element] += left;
         state.stats[side].echoesKindled += left;
         events.push({ type: 'death', side, lane, cardId: creature.id, element: card.element, echoes: left });
         logLine(state, left > 1
-          ? `${card.name} falls — and pays forward TWO ${card.element} echoes.`
-          : `${card.name} falls — and pays forward a ${card.element} echo.`);
+          ? `${card.name} falls — pays forward 2 ${card.element} echoes.`
+          : `${card.name} falls — pays forward a ${card.element} echo.`);
         if (card.onDeath === 'draw') {
-          logLine(state, `${card.name}'s last will is read: ${sideName(side)} draw${side === 'player' ? '' : 's'} a card.`);
+          logLine(state, `${card.name}'s last will: ${sideName(side)} draw${side === 'player' ? '' : 's'} a card.`);
           drawCards(state, side, 1, events);
         }
       }
@@ -214,26 +252,29 @@ export function reapTheDead(state, events) {
   }
 }
 
-// Play the card at handIndex. choice is {lane} for a creature, or
-// {target: {side, lane}} for a targeted spell. Returns true if it resolved.
+// choice: { lane?, target?, spendEchoes? }
 export function playCard(state, side, handIndex, choice, events) {
-  if (!canPlayCard(state, side, handIndex)) return false;
+  const spendEchoes = choice?.spendEchoes !== false;
+  if (!canPlayCard(state, side, handIndex, spendEchoes)) return false;
   const hero = state.heroes[side];
   const card = CARD_BY_ID[hero.hand[handIndex]];
-  if (card.kind === 'creature' && state.lanes[side][choice?.lane]) return false;
-  if (card.kind === 'spell' && card.target && card.target !== 'none') {
+  if (card.kind === 'creature') {
+    if (choice?.lane == null || choice.lane < 0 || choice.lane >= LANE_COUNT) return false;
+    if (state.lanes[side][choice.lane]) return false;
+  }
+  if (card.kind === 'spell' && card.target && card.target !== 'none' && card.target !== 'allEnemies') {
     const ok = legalTargets(state, side, card).some(
       (t) => t.side === choice?.target?.side && t.lane === choice?.target?.lane,
     );
     if (!ok) return false;
   }
-  const spent = echoesSpentOn(state, side, card);
+  const spent = echoesSpentOn(state, side, card, spendEchoes);
   state.stats[side].biggestChain = Math.max(state.stats[side].biggestChain, spent);
-  hero.ember -= card.cost - spent;
+  hero.toll -= card.cost - spent;
   hero.echoes[card.element] -= spent;
   hero.hand.splice(handIndex, 1);
   state.stats[side].cardsPlayed += 1;
-  events.push({ type: 'play', side, cardId: card.id, echoesSpent: spent, lane: choice?.lane ?? null });
+  events.push({ type: 'play', side, cardId: card.id, element: card.element, echoesSpent: spent, lane: choice?.lane ?? null });
   if (spent > 0) {
     logLine(state, `${sideName(side)} feed${side === 'player' ? '' : 's'} ${spent} ${card.element} echo${spent > 1 ? 'es' : ''} into ${card.name}.`);
   }
@@ -243,7 +284,7 @@ export function playCard(state, side, handIndex, choice, events) {
     const creature = {
       uid: ++state.uidCounter,
       id: card.id,
-      atk: card.atk + spent, // fed by echoes: +1 attack per echo spent
+      atk: card.atk + spent,
       hp: card.hp,
       maxHp: card.hp,
       sick: !card.swift,
@@ -251,7 +292,7 @@ export function playCard(state, side, handIndex, choice, events) {
     };
     state.lanes[side][lane] = creature;
     events.push({ type: 'summon', side, lane, cardId: card.id, echoesSpent: spent });
-    logLine(state, `${sideName(side)} play${side === 'player' ? '' : 's'} ${card.name} (${creature.atk}/${creature.hp}) in lane ${lane + 1}.`);
+    logLine(state, `${sideName(side)} play${side === 'player' ? '' : 's'} ${card.name} (${creature.atk}/${creature.hp}) in Lot ${lane + 1}.`);
     if (card.onPlay === 'draw') drawCards(state, side, 1, events);
     if (card.onPlay === 'mend') mendHero(state, side, 2, events);
     return true;
@@ -262,81 +303,101 @@ export function playCard(state, side, handIndex, choice, events) {
   return true;
 }
 
-// A spell's number grows by 1 per echo spent on it.
-function resolveSpell(state, side, card, echoesSpent, target, events) {
+function resolveSpell(state, side, card, spent, target, events) {
   const foe = otherSide(side);
-  const power = echoesSpent;
-  events.push({ type: 'spell', side, cardId: card.id, target: target ?? null, echoesSpent });
-  switch (card.id) {
-    case 'kindling-bolt': {
-      const damage = 3 + power;
+  const eff = card.effect;
+  const val = spellValue(card, spent);
+  events.push({ type: 'spell', side, cardId: card.id, target: target ?? null, echoesSpent: spent });
+
+  switch (eff.type) {
+    case 'damage': {
       if (target.lane === 'hero') {
-        if (target.side === foe) state.stats[side].dealt += damage;
-        damageHero(state, target.side, damage, events, 'spell');
-        logLine(state, `Final Notice scorches ${target.side === 'player' ? 'you' : 'Madame Probate'} for ${damage}.`);
+        if (target.side === foe) state.stats[side].dealt += val;
+        damageHero(state, target.side, val, events, 'spell');
+        logLine(state, `${card.name} hits ${target.side === 'player' ? 'you' : 'Madame Probate'} for ${val}.`);
       } else {
         const creature = state.lanes[target.side][target.lane];
-        creature.hp -= damage;
-        events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: damage });
-        logLine(state, `Final Notice hits ${cardOf(creature).name} for ${damage}.`);
+        creature.hp -= val;
+        events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: val });
+        logLine(state, `${card.name} hits ${cardOf(creature).name} for ${val}.`);
       }
       break;
     }
-    case 'shatter': {
-      const damage = 4 + power;
-      const creature = state.lanes[target.side][target.lane];
-      creature.hp -= damage;
-      events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: damage });
-      logLine(state, `Foreclosure seizes ${cardOf(creature).name} for ${damage}.`);
+    case 'aoeDamage': {
+      state.lanes[foe].forEach((creature, lane) => {
+        if (!creature) return;
+        creature.hp -= val;
+        events.push({ type: 'creatureDamage', side: foe, lane, amount: val });
+      });
+      logLine(state, `${card.name} deals ${val} to every enemy creature.`);
       break;
     }
-    case 'wild-growth': {
-      const bonus = 2 + power;
+    case 'buff': {
       const creature = state.lanes[target.side][target.lane];
-      creature.atk += bonus;
-      creature.hp += bonus;
-      creature.maxHp += bonus;
-      events.push({ type: 'buff', side: target.side, lane: target.lane, amount: bonus });
-      logLine(state, `${cardOf(creature).name} surges +${bonus}/+${bonus}.`);
+      creature.atk += val;
+      creature.hp += val;
+      creature.maxHp += val;
+      events.push({ type: 'buff', side: target.side, lane: target.lane, amount: val });
+      logLine(state, `${cardOf(creature).name} gains +${val}/+${val}.`);
       break;
     }
-    case 'undertow': {
+    case 'bounce': {
       const creature = state.lanes[target.side][target.lane];
       state.lanes[target.side][target.lane] = null;
       const owner = state.heroes[target.side];
-      if (owner.hand.length < HAND_LIMIT) owner.hand.push(creature.id);
-      events.push({ type: 'return', side: target.side, lane: target.lane, cardId: creature.id });
-      logLine(state, `Undertow drags ${cardOf(creature).name} back to its hand.`);
+      if (owner.hand.length < HAND_LIMIT) {
+        owner.hand.push(creature.id);
+        events.push({ type: 'return', side: target.side, lane: target.lane, cardId: creature.id });
+        logLine(state, `${card.name} returns ${cardOf(creature).name} to hand.`);
+      } else {
+        events.push({ type: 'burn', side: target.side, lane: target.lane, cardId: creature.id });
+        logLine(state, `${card.name} bounces ${cardOf(creature).name} — hand full, it burns.`);
+      }
+      if (val > 0) {
+        if (target.side === foe) state.stats[side].dealt += val;
+        damageHero(state, target.side, val, events, 'spell');
+        logLine(state, `Echo surge deals ${val} to ${target.side === 'player' ? 'you' : 'Madame Probate'}.`);
+      }
       break;
     }
-    case 'renewing-rain': {
-      const healed = mendHero(state, side, 5 + power, events);
-      drawCards(state, side, 1, events);
-      logLine(state, `Renewing Rain mends ${sideName(side).toLowerCase()} for ${healed} and draws a card.`);
+    case 'mendDraw': {
+      const healed = mendHero(state, side, val, events);
+      drawCards(state, side, eff.draw, events);
+      logLine(state, `${card.name} mends ${healed} and draws ${eff.draw}.`);
       break;
     }
-    case 'runes-of-insight': {
-      drawCards(state, side, 2 + Math.min(power, 1), events);
-      logLine(state, `${sideName(side)} audit${side === 'player' ? '' : 's'} the ledger.`);
+    case 'draw': {
+      drawCards(state, side, val, events);
+      logLine(state, `${sideName(side)} draw${side === 'player' ? '' : 's'} ${val} (${card.name}).`);
       break;
     }
-    case 'call-the-debt': {
-      // The one spell whose whole point is the echoes: base 2, +1 per echo.
-      const damage = 2 + power;
-      const creature = state.lanes[target.side][target.lane];
-      creature.hp -= damage;
-      events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: damage });
-      logLine(state, `Call the Debt collects ${damage} from ${cardOf(creature).name}.`);
+    case 'stealEcho': {
+      const foeHero = state.heroes[foe];
+      const ownHero = state.heroes[side];
+      let stolen = 0;
+      for (let i = 0; i < val; i++) {
+        const best = ELEMENT_KEYS
+          .filter((k) => foeHero.echoes[k] > 0)
+          .sort((a, b) => foeHero.echoes[b] - foeHero.echoes[a])[0];
+        if (!best) break;
+        foeHero.echoes[best] -= 1;
+        ownHero.echoes[best] += 1;
+        state.stats[side].echoesKindled += 1;
+        stolen += 1;
+        events.push({ type: 'stealEcho', from: foe, to: side, element: best });
+      }
+      if (stolen > 0) {
+        logLine(state, `${card.name} seizes ${stolen} echo${stolen > 1 ? 'es' : ''} from ${sideName(foe)}.`);
+      } else {
+        drawCards(state, side, 1, events);
+        logLine(state, `${card.name} finds no echoes — ${sideName(side)} draws 1.`);
+      }
       break;
     }
-    case 'estate-auction': {
-      const damage = 2 + (power > 0 ? 1 : 0);
-      state.lanes[foe].forEach((creature, lane) => {
-        if (!creature) return;
-        creature.hp -= damage;
-        events.push({ type: 'creatureDamage', side: foe, lane, amount: damage });
-      });
-      logLine(state, `Estate Auction hammers every enemy creature for ${damage}. Sold, sold, sold.`);
+    case 'codicil': {
+      const healed = mendHero(state, side, val, events);
+      drawCards(state, side, eff.draw, events);
+      logLine(state, `${card.name} amends the will: mends ${healed} and draws ${eff.draw}.`);
       break;
     }
     default:
@@ -344,15 +405,11 @@ function resolveSpell(state, side, card, echoesSpent, target, events) {
   }
 }
 
-// Damage one creature deals another: +1 when it feeds on the foe's element.
 export function strikeDamage(attacker, defender) {
   const bonus = FEEDS_ON[cardOf(attacker).element] === cardOf(defender).element ? 1 : 0;
   return attacker.atk + bonus;
 }
 
-// The end-of-turn strikes: each ready creature hits the foe across its lane,
-// or the enemy hero — unless a Guard creature stands, which takes the blow.
-// A struck creature strikes back. Deaths kindle echoes at once.
 export function strikePhase(state, side, events) {
   const foe = otherSide(side);
   for (let lane = 0; lane < LANE_COUNT; lane++) {
@@ -381,23 +438,34 @@ export function strikePhase(state, side, events) {
   }
 }
 
+// Called when Madame Probate cannot fulfill her foreseen prophecy at the start of her turn.
+export function breakProphecy(state, events) {
+  if (!state.intent) return;
+  const lost = state.intent;
+  state.intent = null;
+  state.heroes.probate.tollPenalty += 1;
+  state.stats.player.propheciesBroken += 1;
+  events.push({ type: 'prophecyBroken', cardId: lost.cardId, element: lost.element });
+  logLine(state, `Prophecy broken! Madame Probate loses 1 toll next turn.`);
+}
+
 export function startTurn(state, side, events) {
   const hero = state.heroes[side];
   hero.turnsTaken += 1;
-  hero.maxEmber = Math.min(EMBER_CAP, hero.maxEmber + 1);
-  hero.ember = hero.maxEmber;
+  hero.executedThisTurn = false;
+  hero.maxToll = Math.min(TOLL_CAP, hero.maxToll + 1);
+  const penalty = Math.min(hero.tollPenalty, hero.maxToll - 1);
+  hero.tollPenalty = 0;
+  hero.toll = hero.maxToll - penalty;
   for (const creature of state.lanes[side]) {
     if (creature) creature.sick = false;
   }
-  // The very first turn of the game draws nothing; every later turn draws 1.
   if (!(side === 'player' && hero.turnsTaken === 1)) {
     drawCards(state, side, 1, events);
   }
-  events.push({ type: 'turnStart', side, round: state.round });
+  events.push({ type: 'turnStart', side, round: state.round, tollPenalty: penalty });
 }
 
-// Hand the turn over after a strike phase (the UI paces the two halves so
-// strikes can be watched before the next side draws).
 export function advanceTurn(state, events) {
   if (state.winner) return;
   const next = otherSide(state.turn);
@@ -406,7 +474,6 @@ export function advanceTurn(state, events) {
   startTurn(state, next, events);
 }
 
-// End side's turn: its creatures strike, then the other side begins.
 export function endTurn(state, side, events) {
   strikePhase(state, side, events);
   advanceTurn(state, events);

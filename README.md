@@ -4,74 +4,56 @@
 [![rank](https://make.fun/badge/best-card-game-20261218-0000/zky882/emberfall-duel-of-echoes/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 [![reward](https://make.fun/badge/best-card-game-20261218-0000/zky882/emberfall-duel-of-echoes/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 
-An original card duel built for the [make.fun "Make the best card game" bounty](https://make.fun/bounty/best-card-game-20261218-0000).
-You are the Executor; across three lanes sits Madame Probate, and she has
-already read your will.
+An original three-lot card duel built for the [make.fun "Make the best card game" bounty](https://make.fun/bounty/best-card-game-20261218-0000).
+You are **The Executor**; across three probate lots sits **Madame Probate**, and she has already read your will.
 
-## The hook: the dead pay forward
+## Core hooks
 
-- **The dead pay forward.** When one of your creatures dies it leaves an echo
-  of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Echoes discount your next
-  card of that element by 1 each and feed it: creatures enter with +1 attack
-  per echo spent, spells grow stronger. The table shows the payoff in plain
-  numbers before you commit (`2 FLAME ECHOES → COST 5→3 · ENTERS AT 8 ATK`).
-  Losing a creature is never only a loss; it is an inheritance.
-- **Madame Probate's next play is foreseen.** A ghost card shows its element, cost
-  and kind before it happens, and Madame Probate keeps its prophecy. Hold a removal
-  spell, raise a Guard, or race her — you always know what is coming.
-- **Elements feed on each other.** Flame burns Leaf, Leaf drinks Wave, Wave
-  wears Stone, Stone smothers Flame: striking the element you feed on deals
-  +1 damage.
-
-Creatures strike the foe across their lane at the end of your turn, or the
-enemy hero if the lane is open — unless a **Guard** stands in the way. New
-creatures rest a turn unless **Swift**. Toll grows by 1 each turn. Reduce
-Madame Probate from 24 life to 0 before she settles your account. The 23-card pool includes a **Last Will** that draws when it dies, **Call the
-Debt**, a spell that hits harder for every echo you spend on it, a **Haunted
-Ledger** that leaves *two* echoes behind, and **Estate Auction**, which
-hammers every enemy creature at once. Legends (cost 6+) wear gold foil;
-spending two or more echoes at once is an **echo chain**, celebrated on the
-table and sealed on the victory screen beside your settlement grade (S/A/B/C)
-and achievement seals.
+- **The dead pay forward.** When a creature falls it leaves an echo of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Matching-element cards cost 1 less toll and gain +1 attack (or scaled spell power) per echo spent. You can toggle **SPEND / BANK (`B`)** to save echoes for a bigger chain later.
+- **Execute (`X`, 1 toll, once per turn).** Sacrifice one of your own creatures on the board for **+1 bonus echo** (2 echoes total, or 3 from a **Haunt** creature), unlocking same-turn discounts or denying Madame Probate's targeted prophecy.
+- **Hard foreseen prophecy on the board.** Madame Probate's opening move appears directly on the board as a blue-ink **FORESEEN** ghost card in her chosen lot (or a target stamp on spells). She must play it if legal; if you deny her target or play, her prophecy **breaks** and she loses **1 toll** next turn.
+- **Asymmetric 26-card pool.** Both duelists bring 32-card decks; Madame Probate runs three exclusives (**Contested Will**, **Codicil**, **Probate Fee**) that punish careless executes and contest your echoes.
+- **Elements feed.** Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 combat damage).
 
 ## Play it
 
-Static files, no build step, no network requests. Either open `game/index.html`
-through any static server, or:
+Zero build step, zero external assets, zero network requests inside `game/`.
 
 ```sh
 node serve.ts        # then open http://localhost:8080
 ```
 
-Mouse: click a glowing card, then a lane or target. Keyboard: `1`–`8` select,
-`←`/`→` aim, `Enter` play, `E` end turn, `M` mute, `R` rematch. All art is
-inline SVG drawn by the game itself; all sound is synthesised with WebAudio.
+Controls: click a glowing card then a lot or target (`Right-click` or `B` to bank echoes), `X` to Execute an ally, `1`–`8` select, `←`/`→` aim, `Enter` confirm, `E` end turn, `?` rules, `M` mute, `R` rematch.
 
-Three difficulties shape Madame Probate: **Gentle** (20 life, a wandering
-mind), **Standard** (24 life) and **Ruthless** (27 life, a sharper mind that
-keeps its prophecy almost always). Balance was tuned with a headless
-simulator driving the same rules module the browser uses (AI vs AI, 3000
-games per difficulty): on Standard the first player wins 47.7% against a
-stand-in that cannot see the foreseen intent — a human who plans against the
-ghost plays a close, winnable duel of about eight rounds (Gentle 52.8%,
-Ruthless 44.7%). A first-duel coach line teaches the opening moves in place.
+## Balance simulator
+
+Run the included headless simulator (`game/tools/sim.js`) driving the exact same `rules.js` and `ai.js` modules:
+
+```sh
+node game/tools/sim.js 600
+```
+
+Measured AI-vs-AI baseline (600 games per difficulty; P1 stand-in does not counter foreseen ghosts):
+- **Gentle** (20 life): 58.3% P1 win, avg 8.90 rounds
+- **Standard** (24 life): 46.2% P1 win, avg 9.84 rounds, 80.8% games with Echo Chains
+- **Ruthless** (27 life): 37.8% P1 win, avg 10.29 rounds
 
 ## Layout
 
-- `game/index.html` — the page shell
-- `game/src/cards.js` — elements, the 23-card pool, rarity, deck recipe
-- `game/src/rules.js` — pure game rules (no DOM; the simulator drives these)
-- `game/src/ai.js` — Madame Probate's readable heuristics and its foresight
-- `game/src/art.js` — every picture as inline SVG
-- `game/src/render.js` — state to table, title and end screens
-- `game/src/effects.js` — embers, floating numbers, bursts, banners
-- `game/src/audio.js` — synthesised sound effects
-- `game/src/main.js` — input, turn flow, animation pacing
-- `game/src/shots.js` — deterministic poses for the screenshots
-- `game/styles/` — table, cards and screens styling
-- `main.ts` — hands the entry in (copies `game/` + `screenshots/`, writes the dossier)
-- `vendor/makefun-game.ts` — the kit's dossier library, unchanged
-- `screenshots/` — four real renders of the game
+- `game/index.html` — page shell
+- `game/src/cards.js` — elements, 26-card pool, declarative spell effects, player & Probate decks
+- `game/src/rules.js` — pure game rules (`playCard`, `executeAlly`, `breakProphecy`, `strikePhase`)
+- `game/src/ai.js` — Madame Probate heuristics, hard prophecy fulfillment, Execute AI
+- `game/src/art.js` — 26 distinct inline SVG card illustrations, portraits, card back, wax seal
+- `game/src/render.js` — ledger table, on-board foreseen ghost card, title, rules, settlement deed
+- `game/src/effects.js` — paper ash motes, flying echo tokens, FLIP card glide, bursts, banners
+- `game/src/audio.js` — WebAudio synthesis
+- `game/src/main.js` — input, turn pacing, animation playback
+- `game/src/shots.js` — reproducible screenshot poses replayed from real seed-586 turns
+- `game/tools/sim.js` — headless balance simulator
+- `game/styles/` — walnut desk, ledger cards, and settlement deed styling
+- `main.ts` — packages `game/`, `screenshots/`, and `dossier.json` via `vendor/makefun-game.ts`
+- `screenshots/` — four 1280×800 renders from real game states
 
 ## License
 

@@ -1,15 +1,17 @@
-// main.js — THE DEAD PAY FORWARD's conductor: screens, mouse and keyboard input, the
-// Oracle's paced turn, event-by-event animation playback, and the ?shot=
-// poses used to take the entry's screenshots from the real game.
+// main.js — screen conductor, mouse/keyboard input, Execute & Bank controls,
+// paced Madame Probate turns with hard prophecy resolution, and ?shot= staging.
 
 import { CARD_BY_ID } from './cards.js';
 import {
-  advanceTurn, canPlayCard, emptyLanes, legalTargets, newGame, playCard, strikePhase,
+  advanceTurn, breakProphecy, canExecute, canPlayCard, emptyLanes, executeAlly,
+  legalTargets, newGame, playCard, strikePhase,
 } from './rules.js';
-import { chooseNextPlay, foreseeIntent } from './ai.js';
+import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } from './ai.js';
 import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
 import { artDefs } from './art.js';
-import { burst, floatNumber, initEffects, shakeStage, showBanner, victoryRain } from './effects.js';
+import {
+  burst, flipFromRect, floatNumber, flyEcho, initEffects, shakeStage, showBanner, victoryRain,
+} from './effects.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { stagedShot } from './shots.js';
 
@@ -19,11 +21,22 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let state = null;
 let difficulty = 'standard';
 let screen = 'title'; // title | howto | game | end
+let prevScreen = 'title';
 let ui = freshUi();
-let aimIndex = 0; // keyboard aim among the current targets
+let aimIndex = 0;
 
 function freshUi() {
-  return { selected: null, targets: null, laneTargets: null, busy: false, justPlayedUid: null, hint: '' };
+  return {
+    selected: null,
+    spendEchoes: true,
+    executeMode: false,
+    targets: null,
+    laneTargets: null,
+    busy: false,
+    justPlayedUid: null,
+    hint: '',
+    echoSnapshot: null,
+  };
 }
 
 function fitStage() {
@@ -37,7 +50,7 @@ function render() {
   if (state) table.innerHTML = tableHtml(state, ui);
   const overlay = document.getElementById('overlay');
   if (screen === 'title') overlay.innerHTML = titleHtml(difficulty);
-  else if (screen === 'howto') overlay.innerHTML = howtoHtml();
+  else if (screen === 'howto') overlay.innerHTML = howtoHtml(difficulty);
   else if (screen === 'end') overlay.innerHTML = endHtml(state);
   else overlay.innerHTML = '';
   wireButtons();
@@ -46,35 +59,35 @@ function render() {
 function defaultHint() {
   if (!state || state.winner) return '';
   if (ui.busy) return 'Madame Probate moves…';
+  if (ui.executeMode) return 'Pick one of your creatures to Execute (+1 bonus echo). Esc to cancel.';
   if (ui.selected !== null) {
     const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
-    if (card.kind === 'creature') return `Choose a glowing lane for ${card.name}. Esc to cancel.`;
-    if (card.target === 'none' || card.target === 'allEnemies') return `Click ${card.name} again to cast it. Esc to cancel.`;
+    if (card.kind === 'creature') return `Choose a glowing lot for ${card.name}. Press B to bank echoes, Esc to cancel.`;
+    if (card.target === 'none' || card.target === 'allEnemies') return `Click ${card.name} again (or Enter) to cast. Esc to cancel.`;
     return `Choose a glowing target for ${card.name}. Esc to cancel.`;
   }
-  // First-duel coaching: teach by pointing at the next real decision.
   const stats = state.stats.player;
   if (state.round === 1 && stats.cardsPlayed === 0) {
-    return 'Your first move: click a glowing card, then choose its lane. Creatures strike when you end the turn.';
+    return 'Click a glowing card, then choose an open lot. Creatures strike when you press END TURN [E].';
   }
   if (state.round === 1 && stats.cardsPlayed > 0) {
-    return 'Good. Press END TURN — your ready creatures strike. New ones rest a turn unless SWIFT.';
+    return 'Press END TURN [E] — ready creatures strike across their lot. New ones rest unless SWIFT.';
   }
   const echoes = Object.values(state.heroes.player.echoes).reduce((a, b) => a + b, 0);
   if (echoes > 0 && stats.biggestChain === 0) {
-    return 'The dead have paid forward: play a card of that element — echoes make it cheaper and stronger.';
+    return 'Echoes are owed: play a matching-element card for −1 toll and +1 atk per echo (or B to bank).';
   }
   if (state.intent && state.round <= 3) {
-    return 'Madame Probate\'s next play is foreseen on the left. Plan against the ghost, then strike.';
+    return 'Her foreseen play sits as a ghost on the board. Counter the lot — or Execute to break her prophecy.';
   }
-  return 'Click a glowing card to play it. The fallen leave echoes: −1 cost, +1 attack, per echo.';
+  return 'Play a card, press [X] to Execute an ally for bonus echoes, or [E] to end turn.';
 }
 
 function refreshHint() {
   ui.hint = defaultHint();
 }
 
-// ---------- event animation playback ----------
+// ---------- element lookups & event playback ----------
 
 function laneElement(side, lane) {
   return stage.querySelector(`#lanes-${side} .lane-slot[data-lane="${lane}"]`);
@@ -85,8 +98,10 @@ function creatureElement(side, lane) {
 function heroElement(side) {
   return document.getElementById(`hero-${side}`);
 }
+function echoTrayElement(side) {
+  return document.getElementById(`echoes-${side}`) ?? heroElement(side);
+}
 
-// Play a list of rules events as sights and sounds over the rendered table.
 async function animateEvents(events, pace = 1) {
   for (const event of events) {
     switch (event.type) {
@@ -94,25 +109,25 @@ async function animateEvents(events, pace = 1) {
         const attacker = creatureElement(event.side, event.lane);
         attacker?.classList.add(event.side === 'player' ? 'lunging-up' : 'lunging-down');
         sfx.strike();
-        await sleep(240 * pace);
-        const foeSide = event.side === 'player' ? 'oracle' : 'player';
+        await sleep(230 * pace);
+        const foeSide = event.side === 'player' ? 'probate' : 'player';
         const defender = creatureElement(foeSide, event.targetLane) ?? laneElement(foeSide, event.targetLane);
         defender?.classList?.add('shaking');
         floatNumber(defender, `-${event.dealt}`);
         if (event.taken > 0) floatNumber(attacker ?? laneElement(event.side, event.lane), `-${event.taken}`);
-        await sleep(330 * pace);
+        await sleep(320 * pace);
         break;
       }
       case 'strikeHero': {
         const attacker = creatureElement(event.side, event.lane);
         attacker?.classList.add(event.side === 'player' ? 'lunging-up' : 'lunging-down');
-        await sleep(230 * pace);
-        const foeSide = event.side === 'player' ? 'oracle' : 'player';
+        await sleep(220 * pace);
+        const foeSide = event.side === 'player' ? 'probate' : 'player';
         heroElement(foeSide)?.classList.add('hurt');
         floatNumber(heroElement(foeSide), `-${event.amount}`);
         if (event.amount >= 5) shakeStage();
         sfx.heroHit();
-        await sleep(360 * pace);
+        await sleep(340 * pace);
         break;
       }
       case 'heroDamage':
@@ -120,7 +135,7 @@ async function animateEvents(events, pace = 1) {
           heroElement(event.side)?.classList.add('hurt');
           floatNumber(heroElement(event.side), `-${event.amount}`);
           sfx.heroHit();
-          await sleep(320 * pace);
+          await sleep(310 * pace);
         }
         break;
       case 'creatureDamage': {
@@ -128,38 +143,68 @@ async function animateEvents(events, pace = 1) {
         target?.classList?.add('shaking');
         floatNumber(target, `-${event.amount}`);
         sfx.strike();
-        await sleep(300 * pace);
+        await sleep(280 * pace);
         break;
       }
       case 'death':
-        burst(laneElement(event.side, event.lane), event.element, event.echoes > 1 ? 34 : 18);
-        if (event.echoes > 1) floatNumber(laneElement(event.side, event.lane), '×2 ECHOES', 'buff');
-        sfx.death(event.element);
+      case 'execute': {
+        const slot = laneElement(event.side, event.lane);
+        burst(slot, event.element, event.echoes >= 2 ? 32 : 18);
+        flyEcho(slot, echoTrayElement(event.side), event.element, event.echoes);
+        if (event.type === 'execute') {
+          floatNumber(slot, `EXECUTED +${event.echoes}`, 'buff');
+          sfx.execute(event.element);
+        } else {
+          if (event.echoes > 1) floatNumber(slot, `+${event.echoes} ECHOES`, 'buff');
+          sfx.death(event.element);
+        }
+        await sleep(340 * pace);
+        break;
+      }
+      case 'stealEcho':
+        flyEcho(echoTrayElement(event.from), echoTrayElement(event.to), event.element, 1);
+        floatNumber(echoTrayElement(event.from), 'SEIZED', 'buff');
+        sfx.echo();
         await sleep(300 * pace);
+        break;
+      case 'prophecyFulfilled':
+        showBanner('AS FORESEEN', 'prophecy');
+        await sleep(380 * pace);
+        break;
+      case 'prophecyBroken':
+        showBanner('PROPHECY BROKEN · −1 TOLL', 'broken');
+        sfx.prophecyBroken();
+        shakeStage();
+        await sleep(520 * pace);
         break;
       case 'mend':
         floatNumber(heroElement(event.side), `+${event.amount}`, 'heal');
         sfx.mend();
-        await sleep(280 * pace);
+        await sleep(260 * pace);
         break;
       case 'buff':
         floatNumber(creatureElement(event.side, event.lane), `+${event.amount}/+${event.amount}`, 'buff');
         sfx.echo();
-        await sleep(280 * pace);
+        await sleep(260 * pace);
         break;
       case 'return':
         burst(laneElement(event.side, event.lane), 'wave', 12);
         sfx.spell('wave');
-        await sleep(260 * pace);
+        await sleep(250 * pace);
+        break;
+      case 'burn':
+        floatNumber(heroElement(event.side), 'BURNED');
+        sfx.denied();
+        await sleep(240 * pace);
         break;
       case 'spell':
         sfx.spell(CARD_BY_ID[event.cardId].element);
-        await sleep(200 * pace);
+        await sleep(190 * pace);
         break;
       case 'play':
         if (event.echoesSpent >= 2) {
           sfx.chain(event.echoesSpent);
-          showBanner(`ECHO CHAIN ×${event.echoesSpent}`);
+          showBanner(`ECHO CHAIN ×${event.echoesSpent}`, 'chain');
         }
         break;
       case 'draw':
@@ -177,6 +222,7 @@ function startDuel(seed) {
   state = newGame(seed, difficulty);
   state.intent = foreseeIntent(state);
   screen = 'game';
+  prevScreen = 'game';
   ui = freshUi();
   refreshHint();
   render();
@@ -189,7 +235,7 @@ async function finishIfWon() {
   ui.busy = true;
   refreshHint();
   render();
-  await sleep(650);
+  await sleep(620);
   screen = 'end';
   render();
   if (state.winner === 'player') {
@@ -201,17 +247,47 @@ async function finishIfWon() {
   return true;
 }
 
-// The player plays the selected card into a lane or at a target.
+async function playerExecutes(lane) {
+  if (ui.busy || state.turn !== 'player' || state.winner) return;
+  const events = [];
+  ui.busy = true;
+  ui.executeMode = false;
+  ui.selected = null;
+  ui.targets = null;
+  ui.laneTargets = null;
+  const ok = executeAlly(state, 'player', lane, events);
+  if (!ok) {
+    ui.busy = false;
+    sfx.denied();
+    refreshHint();
+    render();
+    return;
+  }
+  refreshHint();
+  render();
+  await animateEvents(events);
+  if (await finishIfWon()) return;
+  ui.busy = false;
+  refreshHint();
+  render();
+}
+
 async function playerPlays(choice) {
   const handIndex = ui.selected;
   if (handIndex === null) return;
   const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
+  const handEl = stage.querySelector(`[data-hand-index="${handIndex}"]`);
+  const fromRect = handEl?.getBoundingClientRect() ?? null;
+  const spendEchoes = ui.spendEchoes !== false;
+
   const events = [];
   ui.busy = true;
   ui.selected = null;
+  ui.spendEchoes = true;
   ui.targets = null;
   ui.laneTargets = null;
-  const played = playCard(state, 'player', handIndex, choice, events);
+
+  const played = playCard(state, 'player', handIndex, { ...choice, spendEchoes }, events);
   if (!played) {
     ui.busy = false;
     sfx.denied();
@@ -225,6 +301,9 @@ async function playerPlays(choice) {
   }
   refreshHint();
   render();
+  if (card.kind === 'creature' && fromRect) {
+    flipFromRect(creatureElement('player', choice.lane), fromRect);
+  }
   await animateEvents(events);
   ui.justPlayedUid = null;
   if (await finishIfWon()) return;
@@ -233,11 +312,11 @@ async function playerPlays(choice) {
   render();
 }
 
-// End turn: your creatures strike, then Madame Probate plays card by card.
 async function playerEndsTurn() {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
   ui.busy = true;
   ui.selected = null;
+  ui.executeMode = false;
   ui.targets = null;
   ui.laneTargets = null;
   refreshHint();
@@ -250,41 +329,78 @@ async function playerEndsTurn() {
   if (await finishIfWon()) return;
 
   events = [];
-  advanceTurn(state, events); // Oracle draws, ember refills
+  advanceTurn(state, events);
   render();
   await animateEvents(events);
   if (await finishIfWon()) return;
   showBanner('MADAME PROBATE MOVES');
   sfx.turn();
-  await sleep(620);
+  await sleep(580);
+
+  // Hard prophecy check before Madame Probate takes any other action.
+  if (state.intent && !state.winner) {
+    const res = resolveProphecyPlay(state);
+    events = [];
+    if (res.broken) {
+      breakProphecy(state, events);
+      render();
+      await animateEvents(events);
+    } else if (res.play) {
+      const p = res.play;
+      state.intent = null;
+      events.push({ type: 'prophecyFulfilled', cardId: p.card.id });
+      if (playCard(state, 'probate', p.handIndex, p.choice, events)) {
+        if (p.card.kind === 'creature') {
+          ui.justPlayedUid = state.lanes.probate[p.choice.lane]?.uid ?? null;
+          sfx.play();
+        }
+        render();
+        await animateEvents(events);
+        ui.justPlayedUid = null;
+        render();
+        await sleep(320);
+      }
+    }
+  }
+  if (await finishIfWon()) return;
 
   let guard = 0;
   while (!state.winner && guard++ < 14) {
-    const play = chooseNextPlay(state, 'oracle', state.intent?.cardId);
+    const exec = chooseExecute(state, 'probate');
+    if (exec) {
+      events = [];
+      if (executeAlly(state, 'probate', exec.lane, events)) {
+        render();
+        await animateEvents(events);
+        await sleep(280);
+        continue;
+      }
+    }
+    const play = chooseNextPlay(state, 'probate');
     if (!play) break;
     events = [];
     const card = play.card;
-    if (!playCard(state, 'oracle', play.handIndex, play.choice, events)) break;
+    if (!playCard(state, 'probate', play.handIndex, play.choice, events)) break;
     if (card.kind === 'creature') {
-      ui.justPlayedUid = state.lanes.oracle[play.choice.lane]?.uid ?? null;
+      ui.justPlayedUid = state.lanes.probate[play.choice.lane]?.uid ?? null;
       sfx.play();
     }
     render();
     await animateEvents(events);
     ui.justPlayedUid = null;
     render();
-    await sleep(300);
+    await sleep(280);
   }
   if (await finishIfWon()) return;
 
   events = [];
-  strikePhase(state, 'oracle', events);
+  strikePhase(state, 'probate', events);
   render();
   await animateEvents(events);
   if (await finishIfWon()) return;
 
   events = [];
-  advanceTurn(state, events); // back to the player
+  advanceTurn(state, events);
   state.intent = foreseeIntent(state);
   ui.busy = false;
   refreshHint();
@@ -294,18 +410,23 @@ async function playerEndsTurn() {
   sfx.turn();
 }
 
-// ---------- selection & targeting ----------
+// ---------- selection, execute mode & banking ----------
 
-function selectCard(handIndex) {
+function selectCard(handIndex, spendEchoes = true) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
-  if (!canPlayCard(state, 'player', handIndex)) {
+  const effectiveSpend = canPlayCard(state, 'player', handIndex, spendEchoes)
+    ? spendEchoes
+    : canPlayCard(state, 'player', handIndex, true) ? true : null;
+  if (effectiveSpend === null) {
     sfx.denied();
-    ui.hint = 'That card cannot be played now — check its toll cost, open lanes and targets.';
+    ui.hint = 'Cannot play that card now — check toll cost, open lots, and valid targets.';
     render();
     return;
   }
   const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
+  ui.executeMode = false;
   ui.selected = handIndex;
+  ui.spendEchoes = effectiveSpend;
   aimIndex = 0;
   if (card.kind === 'creature') {
     ui.laneTargets = emptyLanes(state, 'player');
@@ -322,16 +443,59 @@ function selectCard(handIndex) {
   render();
 }
 
+function toggleBankEchoes() {
+  if (ui.selected === null || ui.busy) return;
+  const next = !ui.spendEchoes;
+  if (!canPlayCard(state, 'player', ui.selected, next)) {
+    sfx.denied();
+    ui.hint = 'Not enough toll to bank echoes on this card.';
+    render();
+    return;
+  }
+  ui.spendEchoes = next;
+  sfx.bankToggle();
+  refreshHint();
+  render();
+}
+
+function toggleExecuteMode() {
+  if (ui.busy || state.turn !== 'player' || state.winner) return;
+  if (ui.executeMode) {
+    cancelSelection();
+    return;
+  }
+  if (!canExecute(state, 'player')) {
+    sfx.denied();
+    ui.hint = 'Execute requires 1 toll, an allied creature on board, and once per turn.';
+    render();
+    return;
+  }
+  ui.selected = null;
+  ui.targets = null;
+  ui.laneTargets = null;
+  ui.executeMode = true;
+  aimIndex = 0;
+  sfx.select();
+  refreshHint();
+  render();
+}
+
 function cancelSelection() {
   ui.selected = null;
+  ui.spendEchoes = true;
+  ui.executeMode = false;
   ui.targets = null;
   ui.laneTargets = null;
   refreshHint();
   render();
 }
 
-// The ordered list of things Enter can confirm right now (for keyboard aim).
 function aimOptions() {
+  if (ui.executeMode) {
+    const out = [];
+    state.lanes.player.forEach((c, lane) => { if (c) out.push({ executeLane: lane }); });
+    return out;
+  }
   if (ui.selected === null) return [];
   const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
   if (card.kind === 'creature') return (ui.laneTargets ?? []).map((lane) => ({ lane }));
@@ -340,22 +504,38 @@ function aimOptions() {
 }
 
 function highlightAim() {
-  stage.querySelectorAll('.aimed').forEach((el) => el.classList.remove('aimed'));
+  stage.querySelectorAll('.aimed').forEach((el) => {
+    el.classList.remove('aimed');
+    el.style.outline = '';
+    el.style.outlineOffset = '';
+  });
   const options = aimOptions();
   if (options.length === 0) return;
   const option = options[aimIndex % options.length];
   let el = null;
-  if (option.lane !== undefined) el = laneElement('player', option.lane);
+  if (option.executeLane !== undefined) el = laneElement('player', option.executeLane);
+  else if (option.lane !== undefined) el = laneElement('player', option.lane);
   else if (option.target) {
     el = option.target.lane === 'hero'
       ? heroElement(option.target.side)
       : laneElement(option.target.side, option.target.lane);
   }
   if (el) {
-    el.style.outline = '3px solid #ffd94e';
+    el.style.outline = '3px solid #f3d494';
     el.style.outlineOffset = '3px';
     el.classList.add('aimed');
   }
+}
+
+function openHowto() {
+  prevScreen = screen;
+  screen = 'howto';
+  render();
+}
+
+function closeHowto() {
+  screen = prevScreen === 'game' && state && !state.winner ? 'game' : 'title';
+  render();
 }
 
 // ---------- input wiring ----------
@@ -363,11 +543,19 @@ function highlightAim() {
 function wireButtons() {
   const on = (id, handler) => document.getElementById(id)?.addEventListener('click', handler);
   on('play-button', () => startDuel((Math.random() * 1e9) | 0));
-  on('howto-button', () => { screen = 'howto'; render(); });
-  on('howto-close', () => { screen = state && !state.winner ? 'game' : 'title'; render(); });
+  on('howto-button', openHowto);
+  on('ingame-howto', openHowto);
+  on('howto-close', closeHowto);
   on('rematch-button', () => startDuel((Math.random() * 1e9) | 0));
-  on('title-button', () => { screen = 'title'; render(); });
+  on('title-button', () => { screen = 'title'; prevScreen = 'title'; render(); });
   on('end-turn', () => playerEndsTurn());
+  on('execute-btn', () => toggleExecuteMode());
+  on('toggle-bank', () => toggleBankEchoes());
+  on('mute-toggle', () => {
+    setMuted(!isMuted());
+    ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
+    render();
+  });
   stage.querySelectorAll('[data-difficulty]').forEach((button) => {
     button.addEventListener('click', () => {
       difficulty = button.dataset.difficulty;
@@ -377,8 +565,31 @@ function wireButtons() {
   });
 }
 
+stage.addEventListener('contextmenu', (event) => {
+  if (screen !== 'game' || !state || ui.busy) return;
+  const handCard = event.target.closest('[data-hand-index]');
+  if (!handCard) return;
+  event.preventDefault();
+  const handIndex = Number(handCard.dataset.handIndex);
+  if (ui.selected === handIndex) toggleBankEchoes();
+  else selectCard(handIndex, false);
+});
+
 stage.addEventListener('click', (event) => {
   if (screen !== 'game' || !state || ui.busy) return;
+  if (event.target.closest('button')) return;
+
+  if (ui.executeMode) {
+    const laneSlot = event.target.closest('[data-lane-side="player"]');
+    if (laneSlot) {
+      const lane = Number(laneSlot.dataset.lane);
+      if (state.lanes.player[lane]) playerExecutes(lane);
+    } else {
+      cancelSelection();
+    }
+    return;
+  }
+
   const handCard = event.target.closest('[data-hand-index]');
   if (handCard) {
     const handIndex = Number(handCard.dataset.handIndex);
@@ -387,7 +598,7 @@ stage.addEventListener('click', (event) => {
       if (card.kind === 'spell' && (card.target === 'none' || card.target === 'allEnemies')) playerPlays({});
       else cancelSelection();
     } else {
-      selectCard(handIndex);
+      selectCard(handIndex, true);
     }
     return;
   }
@@ -414,7 +625,7 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if (key === 'm') {
     setMuted(!isMuted());
-    ui.hint = isMuted() ? 'Sound off. Press M to unmute.' : 'Sound on.';
+    ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
     if (screen === 'game') render();
     return;
   }
@@ -424,8 +635,8 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (screen === 'howto' && (key === 'enter' || key === 'escape')) {
-    screen = 'title';
-    render();
+    event.preventDefault();
+    closeHowto();
     return;
   }
   if (screen === 'end' && key === 'r') {
@@ -433,11 +644,24 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (screen !== 'game' || !state || ui.busy) return;
+  if (key === '?' || key === 'h') {
+    openHowto();
+    return;
+  }
+  if (key === 'x') {
+    toggleExecuteMode();
+    highlightAim();
+    return;
+  }
+  if (key === 'b' && ui.selected !== null) {
+    toggleBankEchoes();
+    return;
+  }
   if (key >= '1' && key <= '8') {
     const handIndex = Number(key) - 1;
     if (handIndex < state.heroes.player.hand.length) {
       if (ui.selected === handIndex) cancelSelection();
-      else selectCard(handIndex);
+      else selectCard(handIndex, true);
       highlightAim();
     }
   } else if (key === 'escape') {
@@ -452,8 +676,12 @@ document.addEventListener('keydown', (event) => {
     }
   } else if (key === 'enter') {
     const options = aimOptions();
-    if (options.length > 0) playerPlays(options[aimIndex % options.length]);
-  } else if (key === 'e' || key === ' ') {
+    if (options.length > 0) {
+      const opt = options[aimIndex % options.length];
+      if (opt.executeLane !== undefined) playerExecutes(opt.executeLane);
+      else playerPlays(opt);
+    }
+  } else if (key === 'e') {
     event.preventDefault();
     playerEndsTurn();
   }
@@ -483,10 +711,10 @@ function boot() {
     startDuel(seed);
     return;
   }
-  // Behind the title, a quiet table waits so the first frame is already rich.
   state = newGame(seed);
   state.intent = foreseeIntent(state);
   screen = 'title';
+  prevScreen = 'title';
   ui = freshUi();
   render();
 }
