@@ -6,7 +6,7 @@
 // game's own procedural card faces.
 
 import {
-  CARD_POOL, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, PLAYER_DECK_RECIPE,
+  CARD_BY_ID, CARD_POOL, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, PLAYER_DECK_RECIPE,
   PROBATE_DECK_RECIPE, rarityOf, spellPayoffText,
 } from './cards.js';
 import { ECHO_ATK_CAP } from './rules.js';
@@ -36,27 +36,35 @@ let record = loadRecord();
 let persistRecords = true;
 const countedStates = new WeakSet();
 
+// A hand-edited or corrupted store must not poison the ledger: numeric
+// fields are accepted only as finite numbers, `seen` keeps only known card
+// ids, de-duplicated (duplicates/unknown ids once read as >100% witnessed),
+// and fastestWin must floor to at least round 1 — a stored 0.5 used to
+// become 0, which no real win could ever beat.
+function sanitizeRecord(parsed) {
+  if (!parsed || typeof parsed !== 'object') return { ...EMPTY_RECORD, seen: [] };
+  const count = (value) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
+  const fastest = Number.isFinite(parsed.fastestWin) ? Math.floor(parsed.fastestWin) : null;
+  return {
+    seen: Array.isArray(parsed.seen)
+      ? [...new Set(parsed.seen.filter((id) => typeof id === 'string' && CARD_BY_ID[id]))]
+      : [],
+    duels: count(parsed.duels),
+    wins: count(parsed.wins),
+    losses: count(parsed.losses),
+    bestChain: count(parsed.bestChain),
+    propheciesBroken: count(parsed.propheciesBroken),
+    executed: count(parsed.executed),
+    echoesKindled: count(parsed.echoesKindled),
+    fastestWin: fastest !== null && fastest >= 1 ? fastest : null,
+  };
+}
+
 function loadRecord() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return { ...EMPTY_RECORD, seen: [] };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return { ...EMPTY_RECORD, seen: [] };
-    // A hand-edited or corrupted store must not poison the ledger with NaN /
-    // strings: every numeric field is accepted only as a finite number.
-    const count = (value) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
-    return {
-      seen: Array.isArray(parsed.seen) ? parsed.seen.filter((id) => typeof id === 'string') : [],
-      duels: count(parsed.duels),
-      wins: count(parsed.wins),
-      losses: count(parsed.losses),
-      bestChain: count(parsed.bestChain),
-      propheciesBroken: count(parsed.propheciesBroken),
-      executed: count(parsed.executed),
-      echoesKindled: count(parsed.echoesKindled),
-      fastestWin: Number.isFinite(parsed.fastestWin) && parsed.fastestWin > 0
-        ? Math.floor(parsed.fastestWin) : null,
-    };
+    return sanitizeRecord(JSON.parse(raw));
   } catch {
     return { ...EMPTY_RECORD, seen: [] };
   }
@@ -76,14 +84,16 @@ export function codexRecord() {
   return record;
 }
 
+// Screenshot poses (?shot=…) must never write the player's real save:
+// freeze persistence for the whole pose, whatever screen it shows.
+export function freezeCodexRecords() {
+  persistRecords = false;
+}
+
 // Used by reproducible ?shot=codex previews without touching the user's localStorage.
 export function setCodexPreview(previewRecord, opts = {}) {
   persistRecords = false;
-  record = {
-    ...EMPTY_RECORD,
-    ...previewRecord,
-    seen: Array.isArray(previewRecord?.seen) ? [...previewRecord.seen] : [],
-  };
+  record = sanitizeRecord(previewRecord);
   if (opts.selectedId) view.selectedId = opts.selectedId;
   if (typeof opts.echoSpend === 'number') view.echoSpend = opts.echoSpend;
   if (typeof opts.sealUnseen === 'boolean') view.sealUnseen = opts.sealUnseen;
@@ -100,7 +110,9 @@ export function recordSeenFromEvents(events) {
   const ids = new Set(record.seen);
   const before = ids.size;
   for (const event of events) {
-    if (event?.cardId && SEEN_EVENT_TYPES.has(event.type)) ids.add(event.cardId);
+    if (event?.cardId && CARD_BY_ID[event.cardId] && SEEN_EVENT_TYPES.has(event.type)) {
+      ids.add(event.cardId);
+    }
   }
   if (ids.size !== before) {
     record.seen = [...ids];
@@ -116,10 +128,10 @@ export function recordSeenFromState(state) {
   if (!state) return;
   const ids = new Set(record.seen);
   const before = ids.size;
-  for (const id of state.heroes.player.hand) ids.add(id);
+  for (const id of state.heroes.player.hand) if (CARD_BY_ID[id]) ids.add(id);
   for (const side of ['player', 'probate']) {
     for (const creature of state.lanes[side]) {
-      if (creature?.id) ids.add(creature.id);
+      if (creature?.id && CARD_BY_ID[creature.id]) ids.add(creature.id);
     }
   }
   if (ids.size !== before) {
@@ -136,7 +148,7 @@ export function recordDuelResult(state) {
   record.duels += 1;
   if (state.winner === 'player') {
     record.wins += 1;
-    if (record.fastestWin === null || state.round < record.fastestWin) {
+    if (!(record.fastestWin >= 1) || state.round < record.fastestWin) {
       record.fastestWin = state.round;
     }
   } else {
@@ -221,7 +233,7 @@ function chipRow(group, options) {
 }
 
 function statsStrip() {
-  const seenCount = record.seen.filter((id) => CARD_POOL.some((c) => c.id === id)).length;
+  const seenCount = new Set(record.seen.filter((id) => CARD_BY_ID[id])).size;
   const total = CARD_POOL.length;
   const pct = Math.round((seenCount / total) * 100);
   const winRate = record.duels > 0 ? `${Math.round((record.wins / record.duels) * 100)}%` : '—';
@@ -312,25 +324,35 @@ function detailPanel(card) {
     : card.onPlay === 'mend' ? 'Arrives: mend your hero 2.'
     : card.onDeath === 'draw' ? 'Death: draw a card, plus its echo.'
     : '';
-  const rows = [
-    ['ELEMENT', `${ELEMENTS[card.element].name} — feeds on ${ELEMENTS[feedsOn].name} (+1 dmg), fed on by ${ELEMENTS[fedBy].name}`],
-    ['RARITY', `${RARITY_LABEL[rarity]} (toll ${card.cost})`],
-    ['IN YOUR DECK', deckCopies(PLAYER_DECK_RECIPE, card.id) > 0
-      ? `${deckCopies(PLAYER_DECK_RECIPE, card.id)} cop${deckCopies(PLAYER_DECK_RECIPE, card.id) > 1 ? 'ies' : 'y'} of 32`
-      : '— not dealt to the Executor'],
-    ['IN HER DECK', deckCopies(PROBATE_DECK_RECIPE, card.id) > 0
-      ? `${deckCopies(PROBATE_DECK_RECIPE, card.id)} cop${deckCopies(PROBATE_DECK_RECIPE, card.id) > 1 ? 'ies' : 'y'} of 32`
-      : '— she never holds it'],
-    ['WITNESSED', seen ? 'Yes — entered in your ledger' : 'Not yet — meet it in a duel'],
-    ...(arrival ? [['TRIGGER', arrival]] : []),
-    ...(card.kind === 'spell' && card.effect
-      ? (() => {
-        const cap = card.effect.cap != null ? Math.min(card.effect.cap, card.cost) : card.cost;
-        const sample = Math.min(3, cap);
-        return [['ECHO SCALING', `${spellPayoffText(card, sample) || '—'} (at ${sample} echo${sample === 1 ? '' : 'es'})`]];
-      })()
-      : []),
-  ];
+  // A sealed entry stays sealed in the dossier too: no element, rarity,
+  // deck copies, trigger, echo scaling, or keyword glossary leaks through.
+  const rows = sealed
+    ? [
+      ['ELEMENT', '— sealed'],
+      ['RARITY', '— sealed'],
+      ['IN YOUR DECK', '— sealed'],
+      ['IN HER DECK', '— sealed'],
+      ['WITNESSED', 'Not yet — meet it in a duel'],
+    ]
+    : [
+      ['ELEMENT', `${ELEMENTS[card.element].name} — feeds on ${ELEMENTS[feedsOn].name} (+1 dmg), fed on by ${ELEMENTS[fedBy].name}`],
+      ['RARITY', `${RARITY_LABEL[rarity]} (toll ${card.cost})`],
+      ['IN YOUR DECK', deckCopies(PLAYER_DECK_RECIPE, card.id) > 0
+        ? `${deckCopies(PLAYER_DECK_RECIPE, card.id)} cop${deckCopies(PLAYER_DECK_RECIPE, card.id) > 1 ? 'ies' : 'y'} of 32`
+        : '— not dealt to the Executor'],
+      ['IN HER DECK', deckCopies(PROBATE_DECK_RECIPE, card.id) > 0
+        ? `${deckCopies(PROBATE_DECK_RECIPE, card.id)} cop${deckCopies(PROBATE_DECK_RECIPE, card.id) > 1 ? 'ies' : 'y'} of 32`
+        : '— she never holds it'],
+      ['WITNESSED', seen ? 'Yes — entered in your ledger' : 'Not yet — meet it in a duel'],
+      ...(arrival ? [['TRIGGER', arrival]] : []),
+      ...(card.kind === 'spell' && card.effect
+        ? (() => {
+          const cap = card.effect.cap != null ? Math.min(card.effect.cap, card.cost) : card.cost;
+          const sample = Math.min(3, cap);
+          return [['ECHO SCALING', `${spellPayoffText(card, sample) || '—'} (at ${sample} echo${sample === 1 ? '' : 'es'})`]];
+        })()
+        : []),
+    ];
   return `<aside class="codex-detail" aria-label="Card dossier">
     <div class="codex-detail-face">${sealed
       ? `<div class="codex-sealed big">${cardBack()}<div class="codex-sealed-tag">SEALED ENTRY</div></div>`
@@ -339,7 +361,7 @@ function detailPanel(card) {
     <p class="codex-detail-flavor">${sealed
       ? 'The court keeps this page waxed shut until you witness the card across the table.'
       : card.text}</p>
-    ${keywords.length ? `<div class="codex-keywords">${keywords.map(([, label, gloss]) =>
+    ${!sealed && keywords.length ? `<div class="codex-keywords">${keywords.map(([, label, gloss]) =>
       `<p><b>${label}</b> — ${gloss}</p>`).join('')}</div>` : ''}
     <div class="codex-detail-rows">
       ${rows.map(([k, v]) => `<div class="codex-detail-row"><span>${k}</span><b>${v}</b></div>`).join('')}

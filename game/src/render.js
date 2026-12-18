@@ -148,7 +148,7 @@ export function intentPanel(state) {
   if (!intent || state.winner) {
     return `<section id="intent" class="notary-slip">
       <div><h3>FORESEEN — HER NEXT PLAY</h3>
-      <p>${state.winner ? 'The estate ledger is closed.' : 'No legal opening play in her hand.'}</p></div>
+      <p>${state.winner ? 'The estate ledger is closed.' : 'No opening play is foreseen — she may still improvise.'}</p></div>
     </section>`;
   }
   const element = ELEMENTS[intent.element];
@@ -406,7 +406,7 @@ export function howtoHtml(difficulty = 'standard') {
         <div><h3>THE DUEL</h3><p>Your <b>${HERO_LIFE} life</b> against Madame Probate's <b>${probateLife} life</b> (${DIFFICULTIES[difficulty]?.label ?? 'Standard'}) across <b>three lots</b>. Settle her balance to 0 first.</p></div>
         <div><h3>ECHOES — PAID FORWARD</h3><p>When a creature dies it leaves an <b>echo</b> ${g('flame')}${g('wave')}${g('leaf')}${g('stone')}. Matching-element cards may spend echoes (up to their base toll): <b>−1 toll</b> and <b>+1 attack</b> (max +4) or spell power per echo. Choose how many to spend with <b>−/+</b> or the wheel; <b>B</b> banks them all.</p></div>
         <div><h3>EXECUTE (1 TOLL)</h3><p>Once per turn, press <b>EXECUTE [X]</b> to sacrifice one of your creatures for <b>+1 bonus echo</b> (2 total, or 3 from a <b>Haunt</b>). A creature cannot be Executed the round it arrives.</p></div>
-        <div><h3>FORESEEN PROPHECY</h3><p>Madame Probate's opening move appears as a <b>ghost on the board</b>, pinned to its lot or target — she cannot dodge. <b>Station a counter</b> across from a creature ghost; <b>remove a spell's target</b> (even by Execute) to <b>break her prophecy</b> and cost her <b>1 toll</b> next turn.</p></div>
+        <div><h3>FORESEEN PROPHECY</h3><p>Madame Probate's opening move appears as a <b>ghost on the board</b>, pinned to its lot or target — she cannot dodge. <b>Station a counter</b> across from a creature ghost; <b>remove a spell's target</b> (even by Execute) to <b>break her prophecy</b>: she loses <b>1 toll</b> next turn and <b>cannot play that card at all for the rest of her turn</b>.</p></div>
         <div><h3>STRIKES &amp; KEYWORDS</h3><p>Press <b>END TURN [E]</b> to strike across each lot. Open lots hit the enemy hero unless a <b>GUARD</b> intercepts. New creatures rest unless <b>SWIFT</b>. <b>HAUNT ×2</b> leaves two echoes.</p></div>
         <div><h3>ELEMENTS FEED</h3><p>${g('flame')} Flame burns ${g('leaf')} Leaf, Leaf drinks ${g('wave')} Wave, Wave wears ${g('stone')} Stone, Stone smothers Flame — dealing <b>+1 damage</b> in combat.</p></div>
       </div>

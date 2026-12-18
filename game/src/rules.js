@@ -40,6 +40,7 @@ function freshHero(deck, maxLife = HERO_LIFE) {
     fatigue: 0,
     turnsTaken: 0,
     executedThisTurn: false,
+    struckThisTurn: false, // strike phase is idempotent within a turn
   };
 }
 
@@ -437,6 +438,10 @@ export function strikeDamage(attacker, defender) {
 }
 
 export function strikePhase(state, side, events) {
+  // Idempotent per turn: if animation/UI code throws after the strike was
+  // applied and the turn is retried, creatures must not strike twice.
+  if (state.heroes[side].struckThisTurn) return;
+  state.heroes[side].struckThisTurn = true;
   const foe = otherSide(side);
   for (let lane = 0; lane < LANE_COUNT; lane++) {
     if (state.winner) return;
@@ -475,13 +480,15 @@ export function breakProphecy(state, events) {
   state.heroes.probate.tollPenalty += 1;
   state.stats.player.propheciesBroken += 1;
   events.push({ type: 'prophecyBroken', cardId: lost.cardId, element: lost.element });
-  logLine(state, `Prophecy broken! Madame Probate loses 1 toll next turn.`);
+  // Do not name the card: a broken prophecy was never witnessed.
+  logLine(state, `Prophecy broken! Madame Probate loses 1 toll next turn and cannot play that card this turn.`);
 }
 
 export function startTurn(state, side, events) {
   const hero = state.heroes[side];
   hero.turnsTaken += 1;
   hero.executedThisTurn = false;
+  hero.struckThisTurn = false;
   hero.maxToll = Math.min(TOLL_CAP, hero.maxToll + 1);
   const penalty = Math.min(hero.tollPenalty, hero.maxToll - 1);
   hero.tollPenalty = 0;

@@ -4,7 +4,7 @@
 import { CARD_BY_ID } from './cards.js';
 import {
   advanceTurn, breakProphecy, canExecute, canPlayCard, echoesSpentOn, emptyLanes,
-  executeAlly, executableLanes, legalTargets, newGame, playCard, strikePhase,
+  executeAlly, executableLanes, legalTargets, logLine, newGame, playCard, strikePhase,
 } from './rules.js';
 import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } from './ai.js';
 import {
@@ -15,7 +15,7 @@ import { artDefs } from './art.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { replayShot } from './shots.js';
 import {
-  codexHtml, codexKeydown, recordDuelResult, recordSeenFromEvents,
+  codexHtml, codexKeydown, freezeCodexRecords, recordDuelResult, recordSeenFromEvents,
   recordSeenFromState, setCodexPreview, wireCodex,
 } from './codex.js';
 
@@ -99,11 +99,19 @@ function refreshHint() {
 }
 
 // Screenshot poses freeze a mid-animation echo overlay; the player's first
-// real action dismisses it so it never haunts live play.
+// real action dismisses it so it never haunts live play. That includes
+// non-submitting actions — aiming with arrow keys, opening the rules,
+// muting, clicking empty ground — not just playing a card or ending turn.
+// Clearing also drops the cover-callout class that hides the echo payoff
+// bar and hint in shot poses, so both come back for live play.
 function clearEchoSnapshot() {
   const had = ui.echoSnapshot !== null;
   ui.echoSnapshot = null;
   return had;
+}
+
+function dismissEchoSnapshot() {
+  if (clearEchoSnapshot()) render();
 }
 
 // ---------- element lookups & event playback ----------
@@ -238,8 +246,12 @@ async function animateEvents(events, pace = 1) {
 
 // Never let an animation/AI error soft-lock the duel behind ui.busy. If the
 // error struck mid–Madame Probate turn, force the turn back to the player
-// (skipping whatever of her turn remained) and foresee a fresh intent; if the
-// duel already has a winner, make sure it is recorded before showing the deed.
+// (skipping whatever of her turn remained) and foresee a fresh intent; if it
+// struck after the player's strike phase was already applied, force the turn
+// forward instead of handing the player a second play/strike phase. Advance
+// events are still recorded (a burned draw counts as witnessed), and a
+// foreseen play discarded by recovery is logged rather than silently gone.
+// If the duel already has a winner, record it before showing the deed.
 function recoverFromError(err) {
   console.error(err);
   ui.busy = false;
@@ -249,13 +261,37 @@ function recoverFromError(err) {
   ui.executeMode = false;
   ui.targets = null;
   ui.laneTargets = null;
+  clearEchoSnapshot();
+  const advanceAndRecord = () => {
+    const events = [];
+    advanceTurn(state, events);
+    recordSeenFromEvents(events);
+  };
+  const discardIntent = () => {
+    if (state.intent) {
+      logLine(state, 'The foreseen play slips away in the confusion.');
+      state.intent = null;
+    }
+  };
   try {
     if (state?.winner) {
       recordDuelResult(state);
       screen = 'end';
     } else if (state && state.turn === 'probate') {
-      const events = [];
-      advanceTurn(state, events);
+      discardIntent();
+      advanceAndRecord();
+      if (state.winner) {
+        recordDuelResult(state);
+        screen = 'end';
+      } else {
+        screen = 'game';
+        state.intent = foreseeIntent(state);
+      }
+    } else if (state && state.turn === 'player' && state.heroes.player.struckThisTurn) {
+      // Strike already landed; skip her interrupted reply and start fresh.
+      discardIntent();
+      advanceAndRecord();
+      if (!state.winner) advanceAndRecord();
       if (state.winner) {
         recordDuelResult(state);
         screen = 'end';
@@ -650,6 +686,7 @@ function highlightAim() {
 }
 
 function openHowto() {
+  clearEchoSnapshot();
   prevScreen = screen;
   screen = 'howto';
   render();
@@ -661,6 +698,7 @@ function closeHowto() {
 }
 
 function openCodex() {
+  clearEchoSnapshot();
   prevScreen = screen;
   screen = 'codex';
   render();
@@ -690,6 +728,7 @@ function wireButtons() {
   on('echo-minus', () => adjustEchoSpend(-1));
   on('echo-plus', () => adjustEchoSpend(1));
   on('mute-toggle', () => {
+    clearEchoSnapshot();
     setMuted(!isMuted());
     ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
     render();
@@ -705,6 +744,7 @@ function wireButtons() {
 
 stage.addEventListener('contextmenu', (event) => {
   if (screen !== 'game' || !state || ui.busy) return;
+  dismissEchoSnapshot();
   const handCard = event.target.closest('[data-hand-index]');
   if (!handCard) return;
   event.preventDefault();
@@ -716,6 +756,9 @@ stage.addEventListener('contextmenu', (event) => {
 stage.addEventListener('click', (event) => {
   if (screen !== 'game' || !state || ui.busy) return;
   if (event.target.closest('button')) return;
+  // Even a click on empty ground (or an invalid lot) is a real action:
+  // dismiss the frozen shot overlay, keeping any selection intact.
+  dismissEchoSnapshot();
 
   if (ui.executeMode) {
     const laneSlot = event.target.closest('[data-lane-side="player"]');
@@ -760,7 +803,9 @@ stage.addEventListener('click', (event) => {
 });
 
 stage.addEventListener('wheel', (event) => {
-  if (screen !== 'game' || !state || ui.busy || ui.selected === null) return;
+  if (screen !== 'game' || !state || ui.busy) return;
+  dismissEchoSnapshot();
+  if (ui.selected === null) return;
   if (selectedEchoAvail() === 0) return;
   event.preventDefault();
   adjustEchoSpend(event.deltaY < 0 ? 1 : -1);
@@ -768,6 +813,9 @@ stage.addEventListener('wheel', (event) => {
 
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
+  // Any keypress is a real action: dismiss a frozen shot overlay first
+  // (arrow-key aiming, mute, rules, no-op keys included), then handle it.
+  if (screen !== 'codex') dismissEchoSnapshot();
   if (key === 'm') {
     setMuted(!isMuted());
     ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
@@ -870,6 +918,9 @@ function boot() {
   const seed = Number(params.get('seed') ?? 20261218);
   if (shot) {
     document.body.classList.add('shot-mode');
+    // Poses are replays, not real duels: never write seen cards or duel
+    // results into the player's localStorage, whatever the pose shows.
+    freezeCodexRecords();
     const replay = replayShot(shot, seed);
     if (replay.codexPreview) {
       setCodexPreview(replay.codexPreview.record, replay.codexPreview.opts);
