@@ -97,7 +97,7 @@
   background: radial-gradient(circle at 35% 28%, #f28c79, #b5180c 62%, #590c04);
 }
 .stat-badge .stat-icon { font-size: 12px; line-height: 1; }
-.stat-badge.boosted { color: #d6ffd6; box-shadow: 0 0 11px rgba(73, 204, 114, 0.9); }
+.stat-badge.boosted { color: #eaffea; background: radial-gradient(circle at 35% 28%, #7ee787, #1f8a3d 62%, #0b4d20); border-color: #f7cf54; box-shadow: 0 0 14px rgba(73, 204, 114, 0.95); }
 .stat-badge.wounded { color: #ffd2c4; animation: hp-alarm 1s ease-in-out infinite; }
 @keyframes hp-alarm { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.4); } }
 .spell-mark {

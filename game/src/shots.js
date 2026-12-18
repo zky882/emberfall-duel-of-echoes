@@ -167,10 +167,10 @@ export function replayShot(shot, seed = REPLAY_SEED) {
       busy: false,
       echoSnapshot: {
         element: 'stone',
-        arcPath: 'M 156 764 Q 222 512 478 511',
+        arcPath: 'M 248 706 Q 292 548 452 556',
         tokens: [
-          { x: 242, y: 558, scale: 0.9 },
-          { x: 356, y: 522, scale: 0.98 },
+          { x: 286, y: 612, scale: 0.95 },
+          { x: 372, y: 556, scale: 1.02 },
         ],
         banner: '3 STONE ECHOES → COST 8→5 · 12 ATK',
         bannerClass: 'cover-callout',

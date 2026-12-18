@@ -1,1 +1,1 @@
-[{"name":"1-cover.jpg","query":"?shot=play&seed=586"},{"name":"2-title.jpg","query":"?shot=title&seed=586"},{"name":"3-victory.jpg","query":"?shot=win&seed=586"},{"name":"4-defeat.jpg","query":"?shot=loss&seed=586"}]
+[{"name":"01_cover.jpg","query":"?shot=play&seed=586"},{"name":"02_title.jpg","query":"?shot=title&seed=586"},{"name":"03_defeat.jpg","query":"?shot=loss&seed=586"},{"name":"04_victory.jpg","query":"?shot=win&seed=586"}]

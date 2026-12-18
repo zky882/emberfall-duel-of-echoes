@@ -157,3 +157,24 @@ export function showBanner(text, kind = '') {
   void banner.offsetWidth;
   banner.classList.add('show');
 }
+
+// 40-60ms hit-stop feel + 2-4px micro shake via margins (stage transform is
+// owned by fitStage scaling). Class removal restores exact coordinates.
+export function hitStopShake() {
+  if (!stageEl) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  stageEl.classList.remove('micro-shake');
+  void stageEl.offsetWidth;
+  stageEl.classList.add('micro-shake');
+  setTimeout(() => stageEl.classList.remove('micro-shake'), 140);
+}
+
+export function clearTransientEffects() {
+  if (!stageEl) return;
+  stageEl.classList.remove('micro-shake', 'stage-shake');
+  stageEl.style.marginLeft = '';
+  stageEl.style.marginTop = '';
+  stageEl.querySelectorAll('.floater, .burst-particle, .flying-echo').forEach((el) => el.remove());
+  stageEl.querySelector('#banner')?.classList.remove('show');
+}
+

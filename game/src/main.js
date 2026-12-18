@@ -1,18 +1,19 @@
 // main.js — screen conductor, mouse/keyboard input, Execute & Bank controls,
 // paced Madame Probate turns with hard prophecy resolution, and replay screenshot poses.
 
-import { CARD_BY_ID } from './cards.js';
+import { CARD_BY_ID, FEEDS_ON, spellValue } from './cards.js';
 import {
   advanceTurn, breakProphecy, canExecute, canPlayCard, echoesSpentOn, emptyLanes,
   executeAlly, executableLanes, legalTargets, logLine, newGame, playCard, strikePhase,
 } from './rules.js';
 import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } from './ai.js';
 import {
-  burst, flipFromRect, floatNumber, flyEcho, initEffects, shakeStage, showBanner, victoryRain,
+  burst, clearTransientEffects, flipFromRect, floatNumber, flyEcho, hitStopShake,
+  initEffects, shakeStage, showBanner, victoryRain,
 } from './effects.js';
 import { endHtml, howtoHtml, prophecyNote, tableHtml, titleHtml } from './render.js';
 import { artDefs } from './art.js';
-import { isMuted, setMuted, sfx } from './audio.js';
+import { isMuted, setMuted, sfx, unlockAudio } from './audio.js';
 import { replayShot } from './shots.js';
 import {
   codexHtml, codexKeydown, freezeCodexRecords, recordDuelResult, recordSeenFromEvents,
@@ -28,6 +29,7 @@ let screen = 'title'; // title | howto | codex | game | end
 let prevScreen = 'title';
 let ui = freshUi();
 let aimIndex = 0;
+let duelsStarted = 0;
 
 function freshUi() {
   return {
@@ -40,6 +42,7 @@ function freshUi() {
     justPlayedUid: null,
     hint: '',
     echoSnapshot: null,
+    preview: null,
   };
 }
 
@@ -79,6 +82,13 @@ function defaultHint() {
     return `Choose a glowing target for ${card.name}.${echoTip} Esc cancels.`;
   }
   const stats = state.stats.player;
+  if (state.openingGuide && state.round === 1 && stats.cardsPlayed === 0) {
+    return 'Opening ledger: play Pebble Golem — next round Execute it for +2 Stone echoes.';
+  }
+  if (state.openingGuide && state.round === 2 && state.heroes.player.echoes.stone >= 2
+      && state.heroes.player.hand.includes('foreclosure')) {
+    return 'Echoes owed: Foreclosure now costs 1 and hits for 6 — clear a lot.';
+  }
   if (state.round === 1 && stats.cardsPlayed === 0) {
     if (state.intent) {
       return `Her FORESEEN play: ${prophecyNote(state.intent)} Click a glowing card to answer.`;
@@ -100,6 +110,42 @@ function defaultHint() {
 
 function refreshHint() {
   ui.hint = defaultHint();
+}
+
+// Damage preview for the selected card: spell value on its legal targets,
+// or a creature's first strike (incl. echo ATK + element bonus, Guard
+// intercept) from each open lot. Presentation only; rules unchanged.
+function computePreview() {
+  ui.preview = null;
+  if (ui.selected === null || !state || state.winner) return;
+  const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
+  if (!card) return;
+  const spent = echoesSpentOn(state, 'player', card, ui.spendEchoes ?? true);
+  const out = [];
+  if (card.kind === 'spell' && (card.effect?.type === 'damage' || card.effect?.type === 'aoeDamage')) {
+    const val = spellValue(card, spent);
+    const targets = card.target === 'allEnemies'
+      ? state.lanes.probate.map((c, lane) => (c ? { side: 'probate', lane } : null)).filter(Boolean)
+      : (ui.targets ?? []);
+    for (const t of targets) {
+      const hp = t.lane === 'hero' ? state.heroes[t.side].life : state.lanes[t.side][t.lane]?.hp;
+      if (hp != null) out.push({ side: t.side, lane: t.lane, amount: val, kill: val >= hp });
+    }
+  } else if (card.kind === 'creature') {
+    const atk = card.atk + Math.min(spent, 4);
+    for (const lane of ui.laneTargets ?? []) {
+      let targetLane = state.lanes.probate[lane] ? lane : -1;
+      if (targetLane === -1) targetLane = state.lanes.probate.findIndex((c) => c && CARD_BY_ID[c.id].guard);
+      if (targetLane === -1) {
+        out.push({ side: 'probate', lane: 'hero', amount: atk, kill: atk >= state.heroes.probate.life });
+      } else {
+        const defender = state.lanes.probate[targetLane];
+        const dealt = atk + (FEEDS_ON[card.element] === CARD_BY_ID[defender.id].element ? 1 : 0);
+        out.push({ side: 'probate', lane: targetLane, amount: dealt, kill: dealt >= defender.hp });
+      }
+    }
+  }
+  ui.preview = out.length ? out : null;
 }
 
 // Screenshot poses freeze a mid-animation echo overlay; the player's first
@@ -146,6 +192,7 @@ async function animateEvents(events, pace = 1) {
         const defender = creatureElement(foeSide, event.targetLane) ?? laneElement(foeSide, event.targetLane);
         defender?.classList?.add('shaking');
         floatNumber(defender, `-${event.dealt}`);
+        if (event.dealt >= 8) { hitStopShake(); sfx.heavyThud(); }
         if (event.taken > 0) floatNumber(attacker ?? laneElement(event.side, event.lane), `-${event.taken}`);
         await sleep(320 * pace);
         break;
@@ -157,7 +204,8 @@ async function animateEvents(events, pace = 1) {
         const foeSide = event.side === 'player' ? 'probate' : 'player';
         heroElement(foeSide)?.classList.add('hurt');
         floatNumber(heroElement(foeSide), `-${event.amount}`);
-        if (event.amount >= 5) shakeStage();
+        if (event.amount >= 8) { hitStopShake(); sfx.heavyThud(); }
+        else if (event.amount >= 5) shakeStage();
         sfx.heroHit();
         await sleep(340 * pace);
         break;
@@ -185,6 +233,8 @@ async function animateEvents(events, pace = 1) {
         flyEcho(slot, echoTrayElement(event.side), event.element, event.echoes);
         if (event.type === 'execute') {
           floatNumber(slot, `EXECUTED +${event.echoes}`, 'buff');
+          hitStopShake();
+          sfx.heavyThud();
           sfx.execute(event.element);
         } else {
           if (event.echoes > 1) floatNumber(slot, `+${event.echoes} ECHOES`, 'buff');
@@ -234,6 +284,7 @@ async function animateEvents(events, pace = 1) {
         await sleep(190 * pace);
         break;
       case 'play':
+        if (event.echoesSpent >= 1) sfx.echoBell(event.element);
         if (event.echoesSpent >= 2) {
           sfx.chain(event.echoesSpent);
           showBanner(`ECHO CHAIN ×${event.echoesSpent}`, 'chain');
@@ -328,7 +379,10 @@ function startDuel(seed) {
   // player's actual codex record and resume saving (poses freeze both),
   // and drop the shot-only layout class.
   if (unfreezeCodexRecords()) document.body.classList.remove('shot-mode');
-  state = newGame(seed, difficulty);
+  clearTransientEffects();
+  const firstDuel = duelsStarted === 0;
+  duelsStarted += 1;
+  state = newGame(seed, difficulty, { openingGuarantee: firstDuel });
   state.intent = foreseeIntent(state);
   screen = 'game';
   prevScreen = 'game';
@@ -350,6 +404,7 @@ async function finishIfWon() {
   render();
   if (state.winner === 'player') {
     sfx.win();
+    setTimeout(() => sfx.stamp(), 300); // syncs with seal-stamp-in CSS delay
     victoryRain();
   } else {
     sfx.loss();
@@ -365,6 +420,7 @@ async function playerExecutesInner(lane) {
   clearEchoSnapshot();
   const events = [];
   ui.busy = true;
+  ui.preview = null;
   ui.executeMode = false;
   ui.selected = null;
   ui.targets = null;
@@ -400,6 +456,7 @@ async function playerPlaysInner(choice) {
 
   const events = [];
   ui.busy = true;
+  ui.preview = null;
   ui.selected = null;
   ui.spendEchoes = null;
   ui.targets = null;
@@ -437,6 +494,7 @@ async function playerEndsTurnInner() {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
   clearEchoSnapshot();
   ui.busy = true;
+  ui.preview = null;
   ui.selected = null;
   ui.executeMode = false;
   ui.targets = null;
@@ -581,6 +639,7 @@ function selectCard(handIndex, spend = null) {
     ui.laneTargets = null;
   }
   sfx.select();
+  computePreview();
   refreshHint();
   render();
 }
@@ -613,6 +672,7 @@ function adjustEchoSpend(delta) {
   }
   ui.spendEchoes = next;
   sfx.bankToggle();
+  computePreview();
   refreshHint();
   render();
 }
@@ -649,6 +709,7 @@ function toggleExecuteMode() {
 
 function cancelSelection() {
   clearEchoSnapshot();
+  ui.preview = null;
   ui.selected = null;
   ui.spendEchoes = null;
   ui.executeMode = false;
@@ -755,6 +816,7 @@ function wireButtons() {
   on('echo-minus', () => { if (screen === 'game') adjustEchoSpend(-1); });
   on('echo-plus', () => { if (screen === 'game') adjustEchoSpend(1); });
   on('mute-toggle', () => { if (screen === 'game') toggleMute(); });
+  on('mute-toggle-corner', () => { unlockAudio(); toggleMute(); if (screen !== 'game') render(); });
   stage.querySelectorAll('[data-difficulty]').forEach((button) => {
     button.addEventListener('click', () => {
       difficulty = button.dataset.difficulty;
@@ -763,6 +825,15 @@ function wireButtons() {
     });
   });
 }
+
+document.addEventListener('pointerdown', unlockAudio, { once: false });
+document.addEventListener('keydown', unlockAudio);
+let lastHoverCard = null;
+stage.addEventListener('mouseover', (event) => {
+  const handCard = event.target.closest?.('[data-hand-index]');
+  if (handCard && handCard !== lastHoverCard && screen === 'game' && !ui.busy) sfx.hover();
+  lastHoverCard = handCard ?? null;
+});
 
 stage.addEventListener('contextmenu', (event) => {
   if (screen !== 'game' || !state || ui.busy) return;

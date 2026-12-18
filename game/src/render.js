@@ -1,7 +1,7 @@
 // render.js — pure HTML rendering for table, board-level foreseen ghost cards,
 // title screen, how-to dialog, and probate settlement deed.
 
-import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, rarityOf, spellPayoffText } from './cards.js';
+import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, rarityOf, spellPayoffText, spellValue } from './cards.js';
 import {
   DIFFICULTIES, ECHO_ATK_CAP, EXECUTE_COST, HERO_LIFE, canExecute, canPlayCard, cardOf,
   echoesSpentOn, effectiveCost, legalTargets,
@@ -96,6 +96,8 @@ export function heroPanel(state, side, ui) {
     `<span class="toll-pip ${i < hero.toll ? 'lit' : ''}" style="opacity:${i < hero.maxToll ? 1 : 0.28}"></span>`).join('');
   const targetable = ui.targets?.some((t) => t.side === side && t.lane === 'hero');
   const penaltyTag = hero.tollPenalty > 0 ? `<span class="penalty-pill">−${hero.tollPenalty} NEXT</span>` : '';
+  const preview = ui.preview?.find((p) => p.side === side && p.lane === 'hero');
+  const previewTag = preview ? `<span class="damage-preview ${preview.kill ? 'lethal' : ''}">−${preview.amount}${preview.kill ? ' LETHAL' : ''}</span>` : '';
   return `<section class="hero-panel side-${side} ${state.turn === side && !state.winner ? 'active-turn' : ''}"
       id="hero-${side}" data-hero-side="${side}" ${targetable ? 'style="cursor:pointer;outline:2px solid #d94326"' : ''}>
     <div class="hero-top">
@@ -109,7 +111,7 @@ export function heroPanel(state, side, ui) {
       <span class="toll-pool" title="toll: spend to play cards or Execute">TOLL ${hero.toll}/${hero.maxToll}</span>
       <span class="toll-pips">${pips}</span>
       ${penaltyTag}
-      <span class="deck-count" title="cards left in deck">DECK ${hero.deck.length}</span>
+      <span class="deck-count" title="cards left in deck">DECK ${hero.deck.length}</span>${previewTag}
     </div>
     <div class="echo-row"><span class="echo-label">ECHOES<br><small>−1 toll · +1 atk</small></span><span class="echo-orbs" id="echoes-${side}">${echoTokens(state, side)}</span></div>
   </section>`;
@@ -209,8 +211,10 @@ export function lanesRow(state, side, ui) {
       const targetable = ui.laneTargets?.includes(lane) && side === 'player';
       const showGhost = side === 'probate' && !state.winner && intent?.kind === 'creature' && intent.lane === lane;
       const snapBurst = ui.echoSnapshot?.side === side && ui.echoSnapshot?.lane === lane;
+      const emptyPreview = ui.preview?.find((p) => p.side === side && p.lane === lane);
       return `<div class="lane-slot ${targetable ? 'targetable' : ''} ${showGhost ? 'has-foreseen' : ''} ${snapBurst ? 'snap-origin' : ''}" data-lane-side="${side}" data-lane="${lane}">
         <div class="lot-stamp">${LOT_LABELS[lane]}</div>
+        ${emptyPreview ? `<div class="damage-preview lane-preview ${emptyPreview.kill ? 'lethal' : ''}">−${emptyPreview.amount}${emptyPreview.kill ? ' LETHAL' : ''}</div>` : ''}
         ${showGhost ? foreseenGhostCard(intent) : ''}
         ${targetable ? '<div class="play-here">PLAY HERE</div>' : ''}
         ${snapBurst ? `<div class="snap-burst el-${ui.echoSnapshot.element}"><span>${ui.echoSnapshot.badge}</span></div>` : ''}
@@ -221,8 +225,10 @@ export function lanesRow(state, side, ui) {
     const executable = Boolean(ui.executeMode && side === 'player' && creature.bornRound !== state.round);
     const foreseenTarget = !state.winner && intent?.kind === 'spell' && intent.target?.side === side
       && intent.target?.lane === lane && (intent.target.uid == null || intent.target.uid === creature.uid);
+    const preview = ui.preview?.find((p) => p.side === side && p.lane === lane);
     return `<div class="lane-slot occupied" data-lane-side="${side}" data-lane="${lane}">
       <div class="lot-stamp corner">${LOT_LABELS[lane]}</div>
+      ${preview ? `<div class="damage-preview lane-preview ${preview.kill ? 'lethal' : ''}">−${preview.amount}${preview.kill ? ' LETHAL' : ''}</div>` : ''}
       ${cardFace(card, {
         atk: creature.atk, hp: creature.hp, maxHp: creature.maxHp,
         sick: creature.sick, uid: creature.uid, laneSide: side, lane,
@@ -264,8 +270,12 @@ export function handFan(state, ui) {
     const isSel = ui.selected === i;
     const spend = isSel ? (ui.spendEchoes ?? true) : true;
     const playable = !ui.busy && state.turn === 'player' && canPlayCard(state, 'player', i, spend);
+    const spent = echoesSpentOn(state, 'player', card, spend);
     return cardFace(card, {
       handIndex: i,
+      // Live attack incl. echo bonus, so the card face always matches the
+      // payoff banner (e.g. 3 Stone echoes: cost 5 AND 12 ATK, not 9).
+      atk: card.kind === 'creature' ? card.atk + Math.min(spent, ECHO_ATK_CAP) : undefined,
       cost: effectiveCost(state, 'player', card, spend),
       rot: isSel ? 0 : offset * rotStep,
       lift: isSel ? -14 : Math.abs(offset) * 3,
@@ -322,7 +332,7 @@ function echoSnapshotOverlay(snap) {
             <path d="M0 1 L9 5 L0 9 Z" fill="${el.bright}"/>
           </marker>
         </defs>
-        <path d="${snap.arcPath}" fill="none" stroke="${el.bright}" stroke-width="4" stroke-dasharray="10 7" opacity="0.92" marker-end="url(#snap-arrow)"/>
+        <path d="${snap.arcPath}" fill="none" stroke="${el.bright}" stroke-width="5" stroke-dasharray="11 7" opacity="0.92" marker-end="url(#snap-arrow)"/>
       </svg>`
     : '';
   const bannerCls = snap.bannerClass ? `snap-banner ${snap.bannerClass}` : 'snap-banner';
@@ -354,7 +364,7 @@ export function tableHtml(state, ui) {
     <div id="hand-zone"${ui.echoSnapshot?.bannerClass === 'cover-callout' ? ' class="has-cover-callout"' : ''}>
       ${echoPayoff(state, ui)}<div id="hint">${ui.hint ?? ''}</div>
       ${handFan(state, ui)}
-      <div id="action-stack">
+      <div id="action-stack"${state.winner ? ' class="settled-hidden"' : ''}>
         <button id="execute-btn" class="${ui.executeMode ? 'active' : ''}" ${execReady ? '' : 'disabled'} title="Sacrifice an ally for 1 toll: leaves +1 bonus echo (X)">
           ${ui.executeMode ? 'CANCEL' : 'EXECUTE'}<small>${ui.executeMode ? 'pick an ally · [Esc]' : `${execLabel} · [X]`}</small>
         </button>
@@ -367,13 +377,17 @@ export function tableHtml(state, ui) {
   ${echoSnapshotOverlay(ui.echoSnapshot)}`;
 }
 
+function muteCorner() {
+  return `<button class="mute-corner" id="mute-toggle-corner" title="Toggle sound (M)" aria-label="Toggle sound">${isMuted() ? '✕' : '♪'}</button>`;
+}
+
 export function titleHtml(difficulty = 'standard') {
   const fanIds = ['elder-treant', 'haunted-ledger', 'obsidian-colossus', 'receipt-phoenix', 'estate-auction'];
   const fan = fanIds.map((id, i) => {
     const offset = i - 2;
     return cardFace(CARD_BY_ID[id], { rot: offset * 5.2, lift: Math.abs(offset) * 10, z: 5 - Math.abs(offset) });
   }).join('');
-  return `<div class="screen" id="title-screen">
+  return `<div class="screen" id="title-screen">${muteCorner()}
     <div class="title-ledger-frame">
       <div class="title-kicker">PROBATE COURT · THREE-LOT DUEL</div>
       <h1 class="game-logo">THE DEAD PAY FORWARD</h1>
@@ -440,9 +454,9 @@ export function endHtml(state) {
   const row = (label, value) =>
     `<div class="deed-row"><span class="deed-k">${label}</span><span class="deed-dots"></span><span class="deed-v">${value}</span></div>`;
 
-  return `<div class="screen dimmed" id="end-screen" role="dialog" aria-modal="true" aria-label="${won ? 'Victory' : 'Defeat'} settlement">
+  return `<div class="screen dimmed" id="end-screen" role="dialog" aria-modal="true" aria-label="${won ? 'Victory' : 'Defeat'} settlement">${muteCorner()}
     <div class="settlement-deed ${won ? 'deed-win' : 'deed-loss'}">
-      <div class="deed-seal-wrap" title="settlement grade">${waxSealSvg(grade, !won)}</div>
+      <div class="deed-seal-wrap ${won ? 'seal-stamp-in' : ''}" title="settlement grade">${waxSealSvg(grade, !won)}</div>
       <div class="deed-header">
         <div class="deed-folio">PROBATE COURT · ${diffLabel.toUpperCase()} DOCKET · ROUND ${state.round}</div>
         <h1 class="deed-title ${won ? 'victory' : 'defeat'}">${won ? 'VICTORY' : 'DEFEAT'}</h1>

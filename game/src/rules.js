@@ -50,7 +50,7 @@ export const DIFFICULTIES = {
   ruthless: { label: 'Ruthless', probateLife: 29, threshold: 0.55, noise: 0.08 },
 };
 
-export function newGame(seed, difficulty = 'standard') {
+export function newGame(seed, difficulty = 'standard', opts = {}) {
   // hasOwn, not truthiness: DIFFICULTIES['constructor'] is inherited.
   const diff = Object.hasOwn(DIFFICULTIES, difficulty) ? difficulty : 'standard';
   const rng = makeRng(seed);
@@ -80,7 +80,25 @@ export function newGame(seed, difficulty = 'standard') {
     uidCounter: 0,
   };
   const opening = [];
-  drawCards(state, 'player', OPENING_HAND, opening);
+  if (opts.openingGuarantee) {
+    // First-duel opening ledger (real rules, not a pose): a gentle fixed
+    // hand so the first 30 seconds teach the core loop — play Pebble
+    // Golem, next round Execute it for +2 Stone echoes, then Foreclosure
+    // hits for 6 at 1 toll. Later draws and rematches shuffle normally.
+    state.openingGuide = true;
+    const guaranteed = ['pebble-golem', 'granite-ram', 'foreclosure', 'match-imp', 'grave-hound'];
+    const deck = state.heroes.player.deck;
+    for (const id of guaranteed) {
+      const at = deck.indexOf(id);
+      if (at >= 0) deck.splice(at, 1);
+    }
+    state.heroes.player.hand.push(...guaranteed);
+    // Round-2 draw (deck pops from the end) completes the Stone line.
+    const willAt = deck.indexOf('last-will');
+    if (willAt >= 0) { deck.splice(willAt, 1); deck.push('last-will'); }
+  } else {
+    drawCards(state, 'player', OPENING_HAND, opening);
+  }
   drawCards(state, 'probate', OPENING_HAND + 1, opening);
   logLine(state, 'Ledger opened. Your move, Executor.');
   startTurn(state, 'player', opening);

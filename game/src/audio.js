@@ -3,14 +3,26 @@
 let context = null;
 let muted = false;
 
+let unlocked = false;
+
 function ensureContext() {
-  if (!context) {
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) return null;
-    context = new AudioCtor();
-  }
-  if (context.state === 'suspended') context.resume().catch(() => {});
-  return context;
+  // Autoplay policy: never create/resume before the first real gesture,
+  // and never let audio throw into game code.
+  if (!unlocked) return null;
+  try {
+    if (!context) {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+      context = new AudioCtor();
+    }
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    return context;
+  } catch { return null; }
+}
+
+export function unlockAudio() {
+  unlocked = true;
+  ensureContext();
 }
 
 export function setMuted(value) {
@@ -64,6 +76,21 @@ const ELEMENT_PITCH = { flame: 587, wave: 440, leaf: 523, stone: 349 };
 
 export const sfx = {
   draw() { noise({ length: 0.09, gain: 0.05, from: 3200, to: 1400 }); },
+  hover() { noise({ length: 0.05, gain: 0.022, from: 3600, to: 2200 }); },
+  echoBell(element) {
+    const base = ELEMENT_PITCH[element] ?? 523;
+    tone({ freq: base, type: 'triangle', length: 0.55, gain: 0.1 });
+    tone({ freq: base * 2.76, length: 0.34, gain: 0.035 });
+    tone({ freq: base * 5.4, length: 0.16, gain: 0.015 });
+  },
+  heavyThud() {
+    tone({ freq: 92, end: 38, type: 'sine', length: 0.34, gain: 0.22 });
+    noise({ length: 0.16, gain: 0.13, from: 520, to: 120 });
+  },
+  stamp() {
+    noise({ length: 0.07, gain: 0.2, from: 1500, to: 300 });
+    tone({ freq: 150, end: 64, type: 'triangle', length: 0.18, gain: 0.18 });
+  },
   select() { tone({ freq: 740, type: 'triangle', length: 0.07, gain: 0.06 }); },
   bankToggle() { tone({ freq: 620, end: 490, type: 'triangle', length: 0.08, gain: 0.06 }); },
   play() {

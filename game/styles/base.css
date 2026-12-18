@@ -403,7 +403,7 @@ html, body {
 body.shot-mode #table { grid-template-columns: 234px 1fr; }
 body.shot-mode #log { padding: 6px 9px; }
 body.shot-mode .log-lines div { font-size: 11.5px; line-height: 1.3; padding: 1.5px 0; }
-body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.42); backdrop-filter: none; }
+body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.85); backdrop-filter: none; }
 body.shot-mode .settlement-deed { transform: translateX(175px) scale(0.95); }
 body.shot-mode .has-cover-callout #echo-payoff,
 body.shot-mode .has-cover-callout #hint { visibility: hidden; }
@@ -412,7 +412,7 @@ body.shot-mode .has-cover-callout #hint { visibility: hidden; }
 /* Floating combat numbers, bursts, flying echo tokens, banners */
 .floater {
   position: absolute; z-index: 60; pointer-events: none;
-  font-weight: bold; font-size: 32px; color: #ff5d3d;
+  font-weight: bold; font-size: 44px; color: #ff5d3d;
   text-shadow: 0 2px 0 #4d0d02, 0 4px 12px rgba(0, 0, 0, 0.85);
   animation: float-up 1.05s ease-out forwards;
   transform: translate(-50%, -50%);
@@ -529,3 +529,22 @@ body.shot-mode .has-cover-callout #hint { visibility: hidden; }
     transition-duration: 0.01ms !important;
   }
 }
+
+#action-stack.settled-hidden { visibility: hidden; }
+.damage-preview {
+  display: inline-block; padding: 1px 8px; border-radius: 999px;
+  background: rgba(120, 16, 8, 0.94); color: #ffe9d6; border: 1.5px solid #ff9d47;
+  font-size: 13px; font-weight: bold; letter-spacing: 0.06em; pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+}
+.damage-preview.lethal { background: #c01808; border-color: #ffd978; color: #fff6dc; animation: lethal-pulse 0.7s ease-in-out infinite; }
+.damage-preview.lane-preview { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); z-index: 9; }
+.lane-slot { position: relative; }
+@keyframes lethal-pulse { 0%,100% { scale: 1; } 50% { scale: 1.12; } }
+#stage.micro-shake { animation: micro-shake 0.13s ease; }
+@keyframes micro-shake {
+  0%, 100% { margin-left: 0; margin-top: 0; }
+  30% { margin-left: -3px; margin-top: 2px; }
+  65% { margin-left: 3px; margin-top: -2px; }
+}
+
