@@ -6,7 +6,7 @@
 import { CARD_BY_ID, FEEDS_ON } from './cards.js';
 import {
   EMBER_CAP, canPlayCard, cardOf, effectiveCost, echoesSpentOn, emptyLanes,
-  endTurn, legalTargets, otherSide, playCard, strikeDamage,
+  DIFFICULTIES, endTurn, legalTargets, otherSide, playCard, strikeDamage,
 } from './rules.js';
 
 // Score one creature play into one lane. Higher is better; Madame Probate plays
@@ -34,6 +34,7 @@ function creaturePlayScore(state, side, card, lane) {
   if (card.swift) score += 1.3;
   if (card.onPlay) score += 1.0;
   if (card.onDeath) score += 1.2; // a Last Will pays out twice: card + echo
+  if (card.haunt) score += 1.4; // a Haunt leaves two echoes behind
   score += effectiveCost(state, side, card) * 0.12; // spend ember, don't hoard
   return score;
 }
@@ -91,6 +92,13 @@ function spellPlayScore(state, side, card, target) {
       if (damage >= creature.hp) return 3.3 + creature.atk * 0.9;
       return creature.atk >= 6 ? 2.0 : 0.2;
     }
+    case 'estate-auction': {
+      const damage = 2 + (power > 0 ? 1 : 0);
+      const foes = state.lanes[foe].filter(Boolean);
+      if (foes.length === 0) return -50;
+      const kills = foes.filter((c) => damage >= c.hp);
+      return 1.2 + foes.length * 1.1 + kills.reduce((sum, c) => sum + 2.2 + c.atk * 0.7, 0);
+    }
     default:
       return 0;
   }
@@ -109,7 +117,7 @@ export function scoredPlays(state, side, emberOverride = null) {
       for (const lane of emptyLanes(state, side)) {
         plays.push({ handIndex, card, choice: { lane }, score: creaturePlayScore(state, side, card, lane) });
       }
-    } else if (card.target === 'none') {
+    } else if (card.target === 'none' || card.target === 'allEnemies') {
       plays.push({ handIndex, card, choice: {}, score: spellPlayScore(state, side, card, null) });
     } else {
       for (const target of legalTargets(state, side, card)) {
@@ -126,12 +134,15 @@ export function scoredPlays(state, side, emberOverride = null) {
 export function chooseNextPlay(state, side, preferredCardId = null) {
   const plays = scoredPlays(state, side).filter((play) => canPlayCard(state, side, play.handIndex));
   if (plays.length === 0) return null;
+  // Difficulty shapes Madame Probate only; the simulator's stand-in for the
+  // player always plays the standard mind, so balance numbers stay honest.
+  const mind = side === 'oracle' ? DIFFICULTIES[state.difficulty ?? 'standard'] : DIFFICULTIES.standard;
   for (const play of plays) {
-    if (preferredCardId && play.card.id === preferredCardId) play.score += 1.6;
-    play.score += state.rng() * 0.35; // a whisper of temperament, not dice
+    if (preferredCardId && play.card.id === preferredCardId) play.score += mind.prophecyBias;
+    play.score += state.rng() * mind.noise; // a whisper of temperament, not dice
   }
   plays.sort((a, b) => b.score - a.score);
-  return plays[0].score >= PLAY_THRESHOLD ? plays[0] : null;
+  return plays[0].score >= mind.threshold ? plays[0] : null;
 }
 
 // What Madame Probate will most likely open with next turn, shown to the player

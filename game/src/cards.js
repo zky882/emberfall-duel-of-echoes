@@ -18,6 +18,12 @@ export const ELEMENT_KEYS = Object.keys(ELEMENTS);
 // Wave wears Stone, Stone smothers Flame. Shown on the table as a ring.
 export const FEEDS_ON = { flame: 'leaf', leaf: 'wave', wave: 'stone', stone: 'flame' };
 
+// Rarity is read off the printed cost: legends (6+) wear a gold-foil frame,
+// rares (4-5) a silver one. Pure presentation; the numbers do the balancing.
+export function rarityOf(card) {
+  return card.cost >= 6 ? 'legend' : card.cost >= 4 ? 'rare' : 'common';
+}
+
 // kind: 'creature' fights in a lane; 'spell' resolves at once.
 // Keywords: guard — enemy strikes meant for your hero hit this creature first;
 // swift — may strike on the turn it is played. onPlay: a small arrival gift.
@@ -48,18 +54,20 @@ export const CARD_POOL = [
   { id: 'obsidian-colossus', name: 'Obsidian Colossus', element: 'stone', kind: 'creature', cost: 8, atk: 9, hp: 9, art: 'colossus', text: 'The last word, carved in black glass.' },
   { id: 'shatter',       name: 'Foreclosure',       element: 'stone', kind: 'spell',    cost: 3, art: 'crack',   target: 'enemyCreature', text: 'Deal 4 damage to an enemy creature. Seized.' },
   { id: 'runes-of-insight', name: 'Audit the Ledger', element: 'stone', kind: 'spell', cost: 2, art: 'runes', target: 'none', text: 'Draw 2 cards. Every echo accounted for.' },
-  { id: 'last-will',   name: 'Last Will',    element: 'stone', kind: 'creature', cost: 3, atk: 2, hp: 5, art: 'runes', guard: true, onDeath: 'draw', text: 'Guard. On death: draw a card. (And leave an echo.)' },
+  { id: 'last-will',   name: 'Last Will',    element: 'stone', kind: 'creature', cost: 3, atk: 2, hp: 5, art: 'will', guard: true, onDeath: 'draw', text: 'Guard. On death: draw a card. (And leave an echo.)' },
   { id: 'call-the-debt', name: 'Call the Debt', element: 'flame', kind: 'spell',  cost: 2, art: 'bolt', target: 'enemyCreature', text: 'Deal 2 damage +1 per echo spent. Collect.' },
+  { id: 'haunted-ledger', name: 'Haunted Ledger', element: 'wave', kind: 'creature', cost: 3, atk: 2, hp: 4, art: 'will', haunt: true, text: 'Haunt: leaves TWO echoes when it falls.' },
+  { id: 'estate-auction', name: 'Estate Auction', element: 'stone', kind: 'spell', cost: 4, art: 'crack', target: 'allEnemies', text: 'Deal 2 damage to every enemy creature. Everything must go.' },
 ];
 
 export const CARD_BY_ID = Object.fromEntries(CARD_POOL.map((card) => [card.id, card]));
 
-// One recipe for both duelists: cheap cards twice, legends once. 30 cards.
+// One recipe for both duelists: cheap cards twice, legends once. 32 cards.
 export const DECK_RECIPE = [
   ['cinder-imp', 2], ['ember-hound', 2], ['pyre-phoenix', 1], ['cinder-titan', 1], ['kindling-bolt', 2],
   ['mist-sprite', 2], ['tide-serpent', 2], ['frost-revenant', 1], ['renewing-rain', 1], ['undertow', 1],
   ['thorn-cub', 2], ['grove-stag', 2], ['elder-treant', 1], ['wild-growth', 1],
-  ['pebble-golem', 2], ['granite-ram', 2], ['obsidian-colossus', 1], ['shatter', 1], ['runes-of-insight', 1], ['last-will', 1], ['call-the-debt', 1],
+  ['pebble-golem', 2], ['granite-ram', 2], ['obsidian-colossus', 1], ['shatter', 1], ['runes-of-insight', 1], ['last-will', 1], ['call-the-debt', 1], ['haunted-ledger', 1], ['estate-auction', 1],
 ];
 
 export function deckSize() {

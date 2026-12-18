@@ -96,6 +96,15 @@ export function victoryRain() {
   }
 }
 
+// A short table-shaking thud for heavy hero hits.
+export function shakeStage() {
+  if (!stageEl) return;
+  stageEl.classList.remove('stage-shake');
+  void stageEl.offsetWidth;
+  stageEl.classList.add('stage-shake');
+  setTimeout(() => stageEl.classList.remove('stage-shake'), 420);
+}
+
 // The big centre banner: YOUR TURN, THE ORACLE STRIKES, and so on.
 export function showBanner(text) {
   if (!stageEl) return;

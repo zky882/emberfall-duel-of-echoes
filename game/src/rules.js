@@ -44,10 +44,17 @@ function freshHero(deck) {
 // extra echo as well the second player won 65% of AI-vs-AI games; with the
 // extra card alone the split is close to even, and the human also sees the
 // Oracle's foreseen intent, which the simulator's stand-in cannot use.)
-export function newGame(seed) {
+export const DIFFICULTIES = {
+  gentle:   { label: 'Gentle',   oracleLife: 20, threshold: 2.3, noise: 0.9,  prophecyBias: 0.8 },
+  standard: { label: 'Standard', oracleLife: 24, threshold: 1.0, noise: 0.35, prophecyBias: 1.6 },
+  ruthless: { label: 'Ruthless', oracleLife: 27, threshold: 0.55, noise: 0.08, prophecyBias: 2.4 },
+};
+
+export function newGame(seed, difficulty = 'standard') {
   const rng = makeRng(seed);
   const state = {
     seed,
+    difficulty: DIFFICULTIES[difficulty] ? difficulty : 'standard',
     rng,
     round: 1,
     turn: 'player',
@@ -63,11 +70,12 @@ export function newGame(seed) {
     intent: null, // Madame Probate's foreseen next play, set by ai.js
     log: [],
     stats: {
-      player: { dealt: 0, echoesKindled: 0, cardsPlayed: 0 },
-      oracle: { dealt: 0, echoesKindled: 0, cardsPlayed: 0 },
+      player: { dealt: 0, echoesKindled: 0, cardsPlayed: 0, biggestChain: 0 },
+      oracle: { dealt: 0, echoesKindled: 0, cardsPlayed: 0, biggestChain: 0 },
     },
     uidCounter: 0,
   };
+  state.heroes.oracle.life = DIFFICULTIES[state.difficulty].oracleLife;
   const opening = [];
   drawCards(state, 'player', OPENING_HAND, opening);
   drawCards(state, 'oracle', OPENING_HAND + 1, opening);
@@ -133,6 +141,7 @@ export function canPlayCard(state, side, handIndex) {
   if (!card) return false;
   if (hero.ember < effectiveCost(state, side, card)) return false;
   if (card.kind === 'creature') return emptyLanes(state, side).length > 0;
+  if (card.target === 'allEnemies') return state.lanes[otherSide(side)].some(Boolean);
   if (card.target && card.target !== 'none') return legalTargets(state, side, card).length > 0;
   return true;
 }
@@ -189,10 +198,13 @@ export function reapTheDead(state, events) {
       if (creature && creature.hp <= 0) {
         state.lanes[side][lane] = null;
         const card = cardOf(creature);
-        state.heroes[side].echoes[card.element] += 1;
-        state.stats[side].echoesKindled += 1;
-        events.push({ type: 'death', side, lane, cardId: creature.id, element: card.element });
-        logLine(state, `${card.name} falls — and pays forward a ${card.element} echo.`);
+        const left = card.haunt ? 2 : 1; // a Haunt pays forward twice
+        state.heroes[side].echoes[card.element] += left;
+        state.stats[side].echoesKindled += left;
+        events.push({ type: 'death', side, lane, cardId: creature.id, element: card.element, echoes: left });
+        logLine(state, left > 1
+          ? `${card.name} falls — and pays forward TWO ${card.element} echoes.`
+          : `${card.name} falls — and pays forward a ${card.element} echo.`);
         if (card.onDeath === 'draw') {
           logLine(state, `${card.name}'s last will is read: ${sideName(side)} draw${side === 'player' ? '' : 's'} a card.`);
           drawCards(state, side, 1, events);
@@ -216,6 +228,7 @@ export function playCard(state, side, handIndex, choice, events) {
     if (!ok) return false;
   }
   const spent = echoesSpentOn(state, side, card);
+  state.stats[side].biggestChain = Math.max(state.stats[side].biggestChain, spent);
   hero.ember -= card.cost - spent;
   hero.echoes[card.element] -= spent;
   hero.hand.splice(handIndex, 1);
@@ -314,6 +327,16 @@ function resolveSpell(state, side, card, echoesSpent, target, events) {
       creature.hp -= damage;
       events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: damage });
       logLine(state, `Call the Debt collects ${damage} from ${cardOf(creature).name}.`);
+      break;
+    }
+    case 'estate-auction': {
+      const damage = 2 + (power > 0 ? 1 : 0);
+      state.lanes[foe].forEach((creature, lane) => {
+        if (!creature) return;
+        creature.hp -= damage;
+        events.push({ type: 'creatureDamage', side: foe, lane, amount: damage });
+      });
+      logLine(state, `Estate Auction hammers every enemy creature for ${damage}. Sold, sold, sold.`);
       break;
     }
     default:

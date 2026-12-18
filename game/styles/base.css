@@ -302,3 +302,33 @@ html, body {
 }
 #intent .intent-ghost { width: 54px; height: 72px; }
 #intent p { font-size: 16.5px; }
+
+/* ---- v3: cover-safe layout (nothing clipped at 1280x800) ---- */
+#table { padding: 12px 18px 8px 16px; }
+#rail { gap: 8px; }
+.hero-panel { padding: 8px 12px; }
+.portrait { width: 54px; height: 54px; }
+.hero-stats { margin-top: 7px; }
+.echo-row { margin-top: 6px; }
+#intent { min-height: 72px; padding: 8px 12px; }
+#log div { font-size: 12.5px; line-height: 1.36; }
+.foe-hand { height: 64px; }
+.foe-hand .card-back { width: 52px; height: 74px; }
+.lane-slot { height: 190px; }
+#midline { height: 30px; }
+#hand { padding: 0 148px 26px 0; }
+#end-turn { bottom: 54px; }
+#hint { height: 22px; line-height: 22px; }
+.play-here {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+  font-size: 12px; font-weight: bold; letter-spacing: 0.22em; color: #b9ffd0;
+  text-shadow: 0 0 12px rgba(78,217,122,0.9); animation: echo-pulse 0.9s ease-in-out infinite;
+  white-space: nowrap;
+}
+#stage.stage-shake { animation: stage-shake 0.4s ease; }
+@keyframes stage-shake {
+  0%,100% { margin-left: 0; margin-top: 0; }
+  25% { margin-left: -7px; margin-top: 3px; }
+  55% { margin-left: 6px; margin-top: -3px; }
+  80% { margin-left: -3px; }
+}

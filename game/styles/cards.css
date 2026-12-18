@@ -175,3 +175,19 @@
   border: 1px solid #c9973f; font-size: 12.5px; font-weight: bold;
   display: grid; place-items: center; z-index: 6;
 }
+
+/* ---- v3: rarity frames + hand fits the stage ---- */
+#hand .card { width: 148px; height: 198px; --art-h: 78px; margin: 0 -13px; }
+.lane-slot .card { height: 186px; --art-h: 52px; }
+.card.rarity-rare { box-shadow: 0 10px 22px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(220,232,245,0.75), inset 0 1px 0 rgba(255,255,255,0.6); }
+.card.rarity-legend {
+  box-shadow: 0 12px 26px rgba(0,0,0,0.65), inset 0 0 0 2.5px #ffd94e, 0 0 18px rgba(255,201,60,0.55);
+}
+.card.rarity-legend::after {
+  content: ''; position: absolute; inset: 0; border-radius: 13px; pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,246,200,0.5) 47%, transparent 62%);
+  background-size: 260% 100%; animation: foil-sheen 3.4s ease-in-out infinite;
+}
+@keyframes foil-sheen { 0% { background-position: 130% 0; } 55%,100% { background-position: -40% 0; } }
+.keyword-chip.legend { background: linear-gradient(#e8b81c, #8a5c04); color: #fff8e0; }
+.keyword-chip.haunt { background: linear-gradient(#3fb6ff, #1463b8); }

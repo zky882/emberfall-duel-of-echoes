@@ -9,7 +9,7 @@ import {
 import { chooseNextPlay, foreseeIntent } from './ai.js';
 import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
 import { artDefs } from './art.js';
-import { burst, floatNumber, initEffects, showBanner, victoryRain } from './effects.js';
+import { burst, floatNumber, initEffects, shakeStage, showBanner, victoryRain } from './effects.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { stagedShot } from './shots.js';
 
@@ -17,6 +17,7 @@ const stage = document.getElementById('stage');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let state = null;
+let difficulty = 'standard';
 let screen = 'title'; // title | howto | game | end
 let ui = freshUi();
 let aimIndex = 0; // keyboard aim among the current targets
@@ -35,7 +36,7 @@ function render() {
   const table = document.getElementById('table');
   if (state) table.innerHTML = tableHtml(state, ui);
   const overlay = document.getElementById('overlay');
-  if (screen === 'title') overlay.innerHTML = titleHtml();
+  if (screen === 'title') overlay.innerHTML = titleHtml(difficulty);
   else if (screen === 'howto') overlay.innerHTML = howtoHtml();
   else if (screen === 'end') overlay.innerHTML = endHtml(state);
   else overlay.innerHTML = '';
@@ -48,8 +49,23 @@ function defaultHint() {
   if (ui.selected !== null) {
     const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
     if (card.kind === 'creature') return `Choose a glowing lane for ${card.name}. Esc to cancel.`;
-    if (card.target === 'none') return `Click ${card.name} again to cast it. Esc to cancel.`;
+    if (card.target === 'none' || card.target === 'allEnemies') return `Click ${card.name} again to cast it. Esc to cancel.`;
     return `Choose a glowing target for ${card.name}. Esc to cancel.`;
+  }
+  // First-duel coaching: teach by pointing at the next real decision.
+  const stats = state.stats.player;
+  if (state.round === 1 && stats.cardsPlayed === 0) {
+    return 'Your first move: click a glowing card, then choose its lane. Creatures strike when you end the turn.';
+  }
+  if (state.round === 1 && stats.cardsPlayed > 0) {
+    return 'Good. Press END TURN — your ready creatures strike. New ones rest a turn unless SWIFT.';
+  }
+  const echoes = Object.values(state.heroes.player.echoes).reduce((a, b) => a + b, 0);
+  if (echoes > 0 && stats.biggestChain === 0) {
+    return 'The dead have paid forward: play a card of that element — echoes make it cheaper and stronger.';
+  }
+  if (state.intent && state.round <= 3) {
+    return 'Madame Probate\'s next play is foreseen on the left. Plan against the ghost, then strike.';
   }
   return 'Click a glowing card to play it. The fallen leave echoes: −1 cost, +1 attack, per echo.';
 }
@@ -94,6 +110,7 @@ async function animateEvents(events, pace = 1) {
         const foeSide = event.side === 'player' ? 'oracle' : 'player';
         heroElement(foeSide)?.classList.add('hurt');
         floatNumber(heroElement(foeSide), `-${event.amount}`);
+        if (event.amount >= 5) shakeStage();
         sfx.heroHit();
         await sleep(360 * pace);
         break;
@@ -115,7 +132,8 @@ async function animateEvents(events, pace = 1) {
         break;
       }
       case 'death':
-        burst(laneElement(event.side, event.lane), event.element, 18);
+        burst(laneElement(event.side, event.lane), event.element, event.echoes > 1 ? 34 : 18);
+        if (event.echoes > 1) floatNumber(laneElement(event.side, event.lane), '×2 ECHOES', 'buff');
         sfx.death(event.element);
         await sleep(300 * pace);
         break;
@@ -138,6 +156,12 @@ async function animateEvents(events, pace = 1) {
         sfx.spell(CARD_BY_ID[event.cardId].element);
         await sleep(200 * pace);
         break;
+      case 'play':
+        if (event.echoesSpent >= 2) {
+          sfx.chain(event.echoesSpent);
+          showBanner(`ECHO CHAIN ×${event.echoesSpent}`);
+        }
+        break;
       case 'draw':
         if (event.side === 'player') sfx.draw();
         break;
@@ -150,7 +174,7 @@ async function animateEvents(events, pace = 1) {
 // ---------- game flow ----------
 
 function startDuel(seed) {
-  state = newGame(seed);
+  state = newGame(seed, difficulty);
   state.intent = foreseeIntent(state);
   screen = 'game';
   ui = freshUi();
@@ -230,7 +254,7 @@ async function playerEndsTurn() {
   render();
   await animateEvents(events);
   if (await finishIfWon()) return;
-  showBanner('THE ORACLE MOVES');
+  showBanner('MADAME PROBATE MOVES');
   sfx.turn();
   await sleep(620);
 
@@ -286,7 +310,7 @@ function selectCard(handIndex) {
   if (card.kind === 'creature') {
     ui.laneTargets = emptyLanes(state, 'player');
     ui.targets = null;
-  } else if (card.target && card.target !== 'none') {
+  } else if (card.target && card.target !== 'none' && card.target !== 'allEnemies') {
     ui.targets = legalTargets(state, 'player', card);
     ui.laneTargets = null;
   } else {
@@ -311,7 +335,7 @@ function aimOptions() {
   if (ui.selected === null) return [];
   const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
   if (card.kind === 'creature') return (ui.laneTargets ?? []).map((lane) => ({ lane }));
-  if (card.target === 'none') return [{}];
+  if (card.target === 'none' || card.target === 'allEnemies') return [{}];
   return (ui.targets ?? []).map((target) => ({ target }));
 }
 
@@ -344,6 +368,13 @@ function wireButtons() {
   on('rematch-button', () => startDuel((Math.random() * 1e9) | 0));
   on('title-button', () => { screen = 'title'; render(); });
   on('end-turn', () => playerEndsTurn());
+  stage.querySelectorAll('[data-difficulty]').forEach((button) => {
+    button.addEventListener('click', () => {
+      difficulty = button.dataset.difficulty;
+      sfx.select();
+      render();
+    });
+  });
 }
 
 stage.addEventListener('click', (event) => {
@@ -353,7 +384,7 @@ stage.addEventListener('click', (event) => {
     const handIndex = Number(handCard.dataset.handIndex);
     if (ui.selected === handIndex) {
       const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
-      if (card.kind === 'spell' && card.target === 'none') playerPlays({});
+      if (card.kind === 'spell' && (card.target === 'none' || card.target === 'allEnemies')) playerPlays({});
       else cancelSelection();
     } else {
       selectCard(handIndex);

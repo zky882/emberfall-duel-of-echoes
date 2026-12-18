@@ -69,7 +69,11 @@ export function cardArt(card) {
   const eyes = (EYES[card.art] ?? [])
     .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8.5" fill="${e.bright}" opacity="0.5"/><circle cx="${x}" cy="${y}" r="4.6" fill="${e.pale}"/>`)
     .join('');
-  const extras = card.art === 'rain'
+  const extras = card.art === 'will'
+    ? `<rect x="62" y="18" width="76" height="96" rx="6" fill="${e.pale}" opacity="0.92"/>
+       ${[38, 56, 74].map((y) => `<path d="M74 ${y} h52" stroke="${e.deep}" stroke-width="5" stroke-linecap="round"/>`).join('')}
+       <circle cx="118" cy="96" r="11" fill="#c21807"/><path d="M112 96 l4 4 l8-9" stroke="#fff3da" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+    : card.art === 'rain'
     ? [60, 92, 124, 152].map((x) => `<path d="M${x} 128 l-6 16" stroke="${e.bright}" stroke-width="5" stroke-linecap="round"/>`).join('')
     : card.art === 'sprout'
       ? `<path d="M100 140 q0-44 0-74" stroke="${e.deep}" stroke-width="9" fill="none" stroke-linecap="round"/>`

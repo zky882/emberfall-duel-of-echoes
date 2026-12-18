@@ -92,6 +92,11 @@ export const sfx = {
     tone({ freq: base, at: 0.05, length: 0.42, gain: 0.1 });
     tone({ freq: base * 2, at: 0.12, length: 0.4, gain: 0.06 });
   },
+  chain(count) {
+    for (let i = 0; i < Math.min(count, 4); i++) {
+      tone({ freq: 784 * Math.pow(1.26, i), at: i * 0.07, type: 'triangle', length: 0.24, gain: 0.09 });
+    }
+  },
   echo() { tone({ freq: 1046, length: 0.22, gain: 0.07 }); tone({ freq: 1568, at: 0.06, length: 0.24, gain: 0.05 }); },
   mend() { tone({ freq: 523, length: 0.25, gain: 0.08 }); tone({ freq: 784, at: 0.09, length: 0.3, gain: 0.08 }); },
   turn() { tone({ freq: 392, type: 'triangle', length: 0.12, gain: 0.07 }); tone({ freq: 587, at: 0.08, type: 'triangle', length: 0.16, gain: 0.07 }); },

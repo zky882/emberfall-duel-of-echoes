@@ -26,9 +26,13 @@ already read your will.
 Creatures strike the foe across their lane at the end of your turn, or the
 enemy hero if the lane is open — unless a **Guard** stands in the way. New
 creatures rest a turn unless **Swift**. Toll grows by 1 each turn. Reduce
-Madame Probate from 24 life to 0 before she settles your account. The
-21-card pool includes a **Last Will** that draws when it dies and **Call the
-Debt**, a spell that hits harder for every echo you spend on it.
+Madame Probate from 24 life to 0 before she settles your account. The 23-card pool includes a **Last Will** that draws when it dies, **Call the
+Debt**, a spell that hits harder for every echo you spend on it, a **Haunted
+Ledger** that leaves *two* echoes behind, and **Estate Auction**, which
+hammers every enemy creature at once. Legends (cost 6+) wear gold foil;
+spending two or more echoes at once is an **echo chain**, celebrated on the
+table and sealed on the victory screen beside your settlement grade (S/A/B/C)
+and achievement seals.
 
 ## Play it
 
@@ -43,15 +47,19 @@ Mouse: click a glowing card, then a lane or target. Keyboard: `1`–`8` select,
 `←`/`→` aim, `Enter` play, `E` end turn, `M` mute, `R` rematch. All art is
 inline SVG drawn by the game itself; all sound is synthesised with WebAudio.
 
-Balance was tuned with a headless simulator driving the same rules module the
-browser uses (AI vs AI, thousands of games): the second player wins about 58%
-against a stand-in that cannot see the foreseen intent — a human who plans
-against the ghost plays a close, winnable duel of about nine rounds.
+Three difficulties shape Madame Probate: **Gentle** (20 life, a wandering
+mind), **Standard** (24 life) and **Ruthless** (27 life, a sharper mind that
+keeps its prophecy almost always). Balance was tuned with a headless
+simulator driving the same rules module the browser uses (AI vs AI, 3000
+games per difficulty): on Standard the first player wins 47.7% against a
+stand-in that cannot see the foreseen intent — a human who plans against the
+ghost plays a close, winnable duel of about eight rounds (Gentle 52.8%,
+Ruthless 44.7%). A first-duel coach line teaches the opening moves in place.
 
 ## Layout
 
 - `game/index.html` — the page shell
-- `game/src/cards.js` — elements, the 21-card pool, deck recipe
+- `game/src/cards.js` — elements, the 23-card pool, rarity, deck recipe
 - `game/src/rules.js` — pure game rules (no DOM; the simulator drives these)
 - `game/src/ai.js` — Madame Probate's readable heuristics and its foresight
 - `game/src/art.js` — every picture as inline SVG

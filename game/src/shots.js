@@ -26,7 +26,7 @@ function midDuel(seed) {
   Object.assign(state.heroes.player, {
     life: 17, ember: 6, maxEmber: 7, turnsTaken: 6,
     deck: deckOf(seed + 1, 14),
-    hand: ['pyre-phoenix', 'call-the-debt', 'wild-growth', 'mist-sprite', 'last-will', 'cinder-imp'],
+    hand: ['pyre-phoenix', 'estate-auction', 'haunted-ledger', 'call-the-debt', 'last-will', 'cinder-imp'],
     echoes: { flame: 2, wave: 0, leaf: 1, stone: 0 },
   });
   Object.assign(state.heroes.oracle, {
@@ -48,8 +48,8 @@ function midDuel(seed) {
   ];
   state.intent = { cardId: 'obsidian-colossus', element: 'stone', cost: 8, kind: 'creature' };
   state.stats = {
-    player: { dealt: 16, echoesKindled: 5, cardsPlayed: 8 },
-    oracle: { dealt: 13, echoesKindled: 4, cardsPlayed: 8 },
+    player: { dealt: 16, echoesKindled: 5, cardsPlayed: 8, biggestChain: 2 },
+    oracle: { dealt: 13, echoesKindled: 4, cardsPlayed: 8, biggestChain: 1 },
   };
   state.log = [
     'Granite Ram hits Grove Stag for 4, takes 4 back.',
@@ -69,8 +69,8 @@ function finishedDuel(seed, winner) {
   state.heroes.player.life = winner === 'player' ? 11 : 0;
   state.heroes.oracle.life = winner === 'player' ? 0 : 6;
   state.stats.player = winner === 'player'
-    ? { dealt: 31, echoesKindled: 9, cardsPlayed: 15 }
-    : { dealt: 22, echoesKindled: 7, cardsPlayed: 13 };
+    ? { dealt: 31, echoesKindled: 9, cardsPlayed: 15, biggestChain: 3 }
+    : { dealt: 22, echoesKindled: 7, cardsPlayed: 13, biggestChain: 2 };
   state.intent = null;
   return state;
 }
