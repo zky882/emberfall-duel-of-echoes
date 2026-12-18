@@ -3,7 +3,7 @@
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { dirname, extname, join, normalize } from 'node:path';
+import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const gameDir = join(dirname(fileURLToPath(import.meta.url)), 'game');
@@ -24,7 +24,7 @@ const server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
     const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
     const filePath = normalize(join(gameDir, relative));
-    if (!filePath.startsWith(gameDir)) throw new Error('outside game/');
+    if (filePath !== gameDir && !filePath.startsWith(gameDir + sep)) throw new Error('outside game/');
     const body = await readFile(filePath);
     response.writeHead(200, { 'content-type': MIME[extname(filePath)] ?? 'application/octet-stream' });
     response.end(body);

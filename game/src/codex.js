@@ -41,7 +41,22 @@ function loadRecord() {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return { ...EMPTY_RECORD, seen: [] };
     const parsed = JSON.parse(raw);
-    return { ...EMPTY_RECORD, ...parsed, seen: Array.isArray(parsed.seen) ? parsed.seen : [] };
+    if (!parsed || typeof parsed !== 'object') return { ...EMPTY_RECORD, seen: [] };
+    // A hand-edited or corrupted store must not poison the ledger with NaN /
+    // strings: every numeric field is accepted only as a finite number.
+    const count = (value) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
+    return {
+      seen: Array.isArray(parsed.seen) ? parsed.seen.filter((id) => typeof id === 'string') : [],
+      duels: count(parsed.duels),
+      wins: count(parsed.wins),
+      losses: count(parsed.losses),
+      bestChain: count(parsed.bestChain),
+      propheciesBroken: count(parsed.propheciesBroken),
+      executed: count(parsed.executed),
+      echoesKindled: count(parsed.echoesKindled),
+      fastestWin: Number.isFinite(parsed.fastestWin) && parsed.fastestWin > 0
+        ? Math.floor(parsed.fastestWin) : null,
+    };
   } catch {
     return { ...EMPTY_RECORD, seen: [] };
   }
@@ -74,13 +89,18 @@ export function setCodexPreview(previewRecord, opts = {}) {
   if (typeof opts.sealUnseen === 'boolean') view.sealUnseen = opts.sealUnseen;
 }
 
-// Mark cards seen via played spells / summons / deaths (captures Probate-exclusive spells).
+// Only events where a card is actually revealed on the table count as
+// witnessed. In particular a probate 'draw' (her hidden hand) and a
+// 'prophecyBroken' (a ghost that never materialized) must not mark the card
+// seen; the player's own draws are covered by recordSeenFromState (hand).
+const SEEN_EVENT_TYPES = new Set(['play', 'spell', 'summon', 'death', 'execute', 'return', 'burn']);
+
 export function recordSeenFromEvents(events) {
   if (!Array.isArray(events) || events.length === 0) return;
   const ids = new Set(record.seen);
   const before = ids.size;
   for (const event of events) {
-    if (event?.cardId) ids.add(event.cardId);
+    if (event?.cardId && SEEN_EVENT_TYPES.has(event.type)) ids.add(event.cardId);
   }
   if (ids.size !== before) {
     record.seen = [...ids];
@@ -88,9 +108,10 @@ export function recordSeenFromEvents(events) {
   }
 }
 
-// Mark every card currently visible to the player as encountered: their hand,
-// both boards, and Madame Probate's foreseen ghost. Called from the render
-// loop; writes only when something new was actually seen.
+// Mark every card currently visible to the player as encountered: their hand
+// and both boards. The foreseen ghost deliberately does not count — a
+// prophecy that breaks was never witnessed. Called from the render loop;
+// writes only when something new was actually seen.
 export function recordSeenFromState(state) {
   if (!state) return;
   const ids = new Set(record.seen);
@@ -101,7 +122,6 @@ export function recordSeenFromState(state) {
       if (creature?.id) ids.add(creature.id);
     }
   }
-  if (state.intent?.cardId) ids.add(state.intent.cardId);
   if (ids.size !== before) {
     record.seen = [...ids];
     saveRecord();
@@ -241,7 +261,8 @@ function cardTile(card, isSelected) {
 }
 
 function maxSimEchoes(card) {
-  return Math.max(0, Math.min(6, card?.cost ?? 0));
+  // A card may spend echoes up to its full base toll (Obsidian Colossus: 8).
+  return Math.max(0, card?.cost ?? 0);
 }
 
 function echoSimulator(card) {
@@ -252,8 +273,7 @@ function echoSimulator(card) {
   if (card.kind === 'creature') {
     const atk = card.atk + Math.min(spend, ECHO_ATK_CAP);
     const notes = [];
-    if (spend > ECHO_ATK_CAP) notes.push(`ATK cap +${ECHO_ATK_CAP}`);
-    if (card.cost > 6) notes.push(`up to ${card.cost} echoes cut toll to 0`);
+    if (spend > ECHO_ATK_CAP) notes.push(`ATK cap +${ECHO_ATK_CAP}; extra echoes still cut toll`);
     payoff = `<b>${card.atk} → ${atk} ATK</b> · ${card.hp} HP${notes.length ? ` <small>(${notes.join('; ')})</small>` : ''}`;
   } else {
     payoff = `<b>${spellPayoffText(card, spend) || card.text}</b>`;
@@ -333,11 +353,13 @@ function mechanicsNote() {
     <h3>HOW ECHOES ARE OWED</h3>
     <p>When a creature dies — struck down, or <b>Executed</b> by its own side for
     1 toll — it leaves an <b>echo</b> of its element
-    ${ELEMENT_KEYS.map((key) => elementGlyph(key)).join('')}. The next card you
-    play of that element may spend echoes (up to its base toll): <b>−1 toll</b>
-    each, <b>+1 attack</b> each for creatures (max +4), or scaled spell power.
-    Spend few with <b>−/+</b>, bank them all with <b>B</b> — the dead are patient,
-    but Madame Probate's foreseen ghost is not.</p>
+    ${ELEMENT_KEYS.map((key) => elementGlyph(key)).join('')}. Echoes never
+    expire: a card of that element may spend any number of them (up to its
+    base toll) for <b>−1 toll</b> each, <b>+1 attack</b> each for creatures
+    (max +4), or scaled spell power — and whatever you do not spend stays
+    banked for a later card. Spend fewer with <b>−/+</b>, or press <b>B</b> to
+    spend none on this card and keep them all — the dead are patient, but
+    Madame Probate's foreseen ghost is not.</p>
   </div>`;
 }
 

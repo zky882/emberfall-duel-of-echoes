@@ -68,7 +68,8 @@ export function newGame(seed, difficulty = 'standard') {
       player: [null, null, null],
       probate: [null, null, null],
     },
-    intent: null, // Madame Probate's foreseen play: { cardId, element, cost, kind, lane, target }
+    intent: null, // Madame Probate's foreseen play: { cardId, element, cost, effectiveCost, spendEchoes, kind, lane, target }
+    brokenProphecyCardId: null, // card she may not play for the rest of the turn its prophecy broke
     log: [],
     stats: {
       player:  { dealt: 0, echoesKindled: 0, cardsPlayed: 0, biggestChain: 0, executed: 0, propheciesBroken: 0 },
@@ -468,6 +469,9 @@ export function breakProphecy(state, events) {
   if (!state.intent) return;
   const lost = state.intent;
   state.intent = null;
+  // The broken card is spent for this turn: she cannot simply play it anyway
+  // (in another lot / at another target) after the prophecy breaks.
+  state.brokenProphecyCardId = lost.cardId;
   state.heroes.probate.tollPenalty += 1;
   state.stats.player.propheciesBroken += 1;
   events.push({ type: 'prophecyBroken', cardId: lost.cardId, element: lost.element });
@@ -493,6 +497,7 @@ export function startTurn(state, side, events) {
 
 export function advanceTurn(state, events) {
   if (state.winner) return;
+  state.brokenProphecyCardId = null; // the ban lasts only for the turn it broke in
   const next = otherSide(state.turn);
   if (next === 'player') state.round += 1;
   state.turn = next;

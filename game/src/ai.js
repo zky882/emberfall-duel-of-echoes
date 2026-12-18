@@ -158,11 +158,15 @@ export function chooseExecute(state, side) {
 }
 
 // Hard-prophecy rule: she MUST play the foreseen card exactly as foreseen — same
-// lot for creatures, same target for spells. Denying that lot/target (or making
-// the card unplayable) breaks the prophecy. Returns { play, fulfilled, broken }.
+// lot for creatures, same target for spells, and the same number of echoes spent
+// (so the displayed effective cost is the cost she actually pays; echoes she gains
+// or loses in the meantime do not quietly reprice the prophecy). Denying that
+// lot/target (or making the card unplayable at the foreseen spend) breaks the
+// prophecy, and the broken card may not be played at all for the rest of her turn
+// (see breakProphecy / chooseNextPlay). Returns { play, fulfilled, broken, cardId }.
 export function resolveProphecyPlay(state) {
   const intent = state.intent;
-  if (!intent) return { play: null, fulfilled: false, broken: false };
+  if (!intent) return { play: null, fulfilled: false, broken: false, cardId: null };
   const plays = scoredPlays(state, 'probate').filter((p) => canPlayCard(state, 'probate', p.handIndex));
   const matching = plays.filter((p) => p.card.id === intent.cardId);
   let exact = null;
@@ -180,12 +184,21 @@ export function resolveProphecyPlay(state) {
   } else {
     exact = matching[0] ?? null;
   }
-  if (!exact) return { play: null, fulfilled: false, broken: true };
-  return { play: exact, fulfilled: true, broken: false };
+  if (!exact) return { play: null, fulfilled: false, broken: true, cardId: intent.cardId };
+  if (Number.isFinite(intent.spendEchoes)) {
+    exact = { ...exact, choice: { ...exact.choice, spendEchoes: intent.spendEchoes } };
+    if (!canPlayCard(state, 'probate', exact.handIndex, intent.spendEchoes)) {
+      return { play: null, fulfilled: false, broken: true, cardId: intent.cardId };
+    }
+  }
+  return { play: exact, fulfilled: true, broken: false, cardId: intent.cardId };
 }
 
 export function chooseNextPlay(state, side) {
-  const plays = scoredPlays(state, side).filter((play) => canPlayCard(state, side, play.handIndex));
+  const plays = scoredPlays(state, side).filter((play) =>
+    canPlayCard(state, side, play.handIndex)
+    // A card whose prophecy just broke is banned for the rest of her turn.
+    && !(side === 'probate' && state.brokenProphecyCardId && play.card.id === state.brokenProphecyCardId));
   if (plays.length === 0) return null;
   const mind = side === 'probate' ? DIFFICULTIES[state.difficulty ?? 'standard'] : DIFFICULTIES.standard;
   for (const play of plays) {
@@ -213,13 +226,16 @@ export function foreseeIntent(state) {
     element: best.card.element,
     cost: best.card.cost,
     effectiveCost: best.card.cost - (best.choice.spendEchoes ?? 0),
+    spendEchoes: best.choice.spendEchoes ?? 0,
     kind: best.card.kind,
     lane: best.choice.lane ?? null,
     target,
   };
 }
 
-// Headless AI turn used by game/tools/sim.js.
+// Headless AI turn used by game/tools/sim.js (and screenshot replays). Mirrors
+// main.js: a broken prophecy bans that card for the rest of her turn via
+// breakProphecy + chooseNextPlay, exactly as in the browser flow.
 export function takeAiTurn(state, side, events) {
   if (side === 'probate' && state.intent) {
     const res = resolveProphecyPlay(state);

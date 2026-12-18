@@ -7,8 +7,12 @@ import { foreseeIntent, takeAiTurn } from './ai.js';
 
 const REPLAY_SEED = 586;
 
+// Same witnessed-card rule as codex.js: only table-revealing events count —
+// never a probate draw, a broken prophecy, or the foreseen ghost itself.
+const SEEN_EVENT_TYPES = new Set(['play', 'spell', 'summon', 'death', 'execute', 'return', 'burn']);
+
 // Replay a real Standard duel up to the start of targetRound (player turn) or end of duel.
-// Optionally collects every card id witnessed on board, in player hand, in intent, or via events.
+// Optionally collects every card id witnessed on board, in player hand, or via revealed events.
 function replayDuel(seed, stopRound = null, seenSet = null) {
   const state = newGame(seed, 'standard');
   state.intent = foreseeIntent(state);
@@ -18,7 +22,6 @@ function replayDuel(seed, stopRound = null, seenSet = null) {
     for (const side of ['player', 'probate']) {
       for (const c of state.lanes[side]) if (c?.id) seenSet.add(c.id);
     }
-    if (state.intent?.cardId) seenSet.add(state.intent.cardId);
   };
   track();
   let safety = 0;
@@ -29,7 +32,7 @@ function replayDuel(seed, stopRound = null, seenSet = null) {
     const events = [];
     takeAiTurn(state, state.turn, events);
     if (seenSet) {
-      for (const ev of events) if (ev?.cardId) seenSet.add(ev.cardId);
+      for (const ev of events) if (ev?.cardId && SEEN_EVENT_TYPES.has(ev.type)) seenSet.add(ev.cardId);
     }
     if (!state.winner && state.turn === 'player') {
       state.intent = foreseeIntent(state);

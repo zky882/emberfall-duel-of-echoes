@@ -11,7 +11,7 @@ You are **The Executor**; across three probate lots sits **Madame Probate**, and
 
 - **The dead pay forward.** When a creature falls it leaves an echo of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Matching-element cards may spend echoes (up to their base toll) to cost 1 less toll and gain +1 attack (max +4) or scaled spell power per echo spent. Spend **exactly as many as you choose** (`−`/`+`, mouse wheel, or the payoff-bar steppers) and bank the rest (`B` banks all) for a bigger chain later.
 - **Execute (`X`, 1 toll, once per turn).** Sacrifice one of your own creatures for **+1 bonus echo** (2 total, or 3 from a **Haunt**) — but never one that arrived this round.
-- **Hard foreseen prophecy on the board.** Madame Probate's opening move appears as a blue-ink **FORESEEN** ghost pinned to its lot (for creatures) or stamped on its target (for spells) — she cannot dodge. Station a counter across from a foreseen creature, or remove a foreseen spell's target (even by Execute) and her prophecy **breaks**: she loses **1 toll** next turn.
+- **Hard foreseen prophecy on the board.** Madame Probate's opening move appears as a blue-ink **FORESEEN** ghost pinned to its lot (for creatures) or stamped on its target (for spells) — she cannot dodge. Station a counter across from a foreseen creature, or remove a foreseen spell's target (even by Execute) and her prophecy **breaks**: she loses **1 toll** next turn and cannot play that card at all for the rest of her turn.
 - **Estate Codex (`C`).** Browsable 26-card collection ledger with element/kind/rarity/owner filters, live search (`/`), deck-copy dossiers, an interactive echo-spend simulator (`−`/`+`), and persistent lifetime duel records.
 - **Asymmetric 26-card pool.** Both duelists bring 32-card decks; Madame Probate runs three exclusives (**Contested Will**, **Codicil**, **Probate Fee**) that punish careless executes and contest your echoes.
 - **Elements feed.** Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 combat damage).
@@ -35,9 +35,9 @@ node game/tools/sim.js 3000
 ```
 
 Measured AI-vs-AI baseline (3000 games per difficulty; the P1 stand-in never deliberately counters foreseen ghosts, banks, or partial-spends, so a human Executor does better):
-- **Gentle** (20 life): 56.3% P1 win, avg 9.14 rounds
-- **Standard** (26 life): 41.5% P1 win, avg 10.30 rounds, 78.0% games with Echo Chains
-- **Ruthless** (29 life): 34.0% P1 win, avg 10.69 rounds
+- **Gentle** (20 life): 56.5% P1 win, avg 9.13 rounds
+- **Standard** (26 life): 41.9% P1 win, avg 10.29 rounds, 77.5% games with Echo Chains
+- **Ruthless** (29 life): 35.8% P1 win, avg 10.70 rounds
 
 ## Layout
 

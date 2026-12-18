@@ -10,7 +10,7 @@ import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } fro
 import {
   burst, flipFromRect, floatNumber, flyEcho, initEffects, shakeStage, showBanner, victoryRain,
 } from './effects.js';
-import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
+import { endHtml, howtoHtml, prophecyNote, tableHtml, titleHtml } from './render.js';
 import { artDefs } from './art.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { replayShot } from './shots.js';
@@ -76,12 +76,8 @@ function defaultHint() {
   }
   const stats = state.stats.player;
   if (state.round === 1 && stats.cardsPlayed === 0) {
-    const intent = state.intent;
-    if (intent?.kind === 'creature' && intent.lane != null) {
-      return `Her FORESEEN ghost must enter LOT ${['I', 'II', 'III'][intent.lane]} next turn — she cannot dodge. Station a counter across from it.`;
-    }
-    if (intent?.target && intent.target.lane !== 'hero') {
-      return 'Her FORESEEN spell is pinned to its target — remove that target to break her prophecy (−1 toll).';
+    if (state.intent) {
+      return `Her FORESEEN play: ${prophecyNote(state.intent)} Click a glowing card to answer.`;
     }
     return 'Click a glowing card, then choose an open lot. Creatures strike when you press END TURN [E].';
   }
@@ -93,16 +89,21 @@ function defaultHint() {
     return 'Echoes are owed: play a matching-element card for −1 toll and +1 atk per echo (or B to bank).';
   }
   if (state.intent && state.round <= 3) {
-    if (state.intent.kind === 'spell' && state.intent.target && state.intent.target.lane !== 'hero') {
-      return 'Her foreseen spell is pinned to its target — remove or Execute that ally to break her prophecy (−1 toll).';
-    }
-    return 'Her foreseen creature is pinned to its lot — station a counter across from it before ending your turn.';
+    return `Her FORESEEN play: ${prophecyNote(state.intent)}`;
   }
   return 'Play a card, press [X] to Execute an ally for bonus echoes, or [E] to end turn.';
 }
 
 function refreshHint() {
   ui.hint = defaultHint();
+}
+
+// Screenshot poses freeze a mid-animation echo overlay; the player's first
+// real action dismisses it so it never haunts live play.
+function clearEchoSnapshot() {
+  const had = ui.echoSnapshot !== null;
+  ui.echoSnapshot = null;
+  return had;
 }
 
 // ---------- element lookups & event playback ----------
@@ -235,14 +236,49 @@ async function animateEvents(events, pace = 1) {
   }
 }
 
-// Never let an animation/AI error soft-lock the duel behind ui.busy.
+// Never let an animation/AI error soft-lock the duel behind ui.busy. If the
+// error struck mid–Madame Probate turn, force the turn back to the player
+// (skipping whatever of her turn remained) and foresee a fresh intent; if the
+// duel already has a winner, make sure it is recorded before showing the deed.
 function recoverFromError(err) {
   console.error(err);
   ui.busy = false;
   ui.justPlayedUid = null;
-  if (state?.winner) screen = 'end';
+  ui.selected = null;
+  ui.spendEchoes = null;
+  ui.executeMode = false;
+  ui.targets = null;
+  ui.laneTargets = null;
+  try {
+    if (state?.winner) {
+      recordDuelResult(state);
+      screen = 'end';
+    } else if (state && state.turn === 'probate') {
+      const events = [];
+      advanceTurn(state, events);
+      if (state.winner) {
+        recordDuelResult(state);
+        screen = 'end';
+      } else {
+        screen = 'game';
+        state.intent = foreseeIntent(state);
+      }
+    } else if (state && screen === 'end') {
+      screen = 'game';
+    }
+  } catch (recoveryErr) {
+    console.error(recoveryErr);
+    if (state?.winner) {
+      try { recordDuelResult(state); } catch { /* deed still shows below */ }
+      screen = 'end';
+    }
+  }
   refreshHint();
-  render();
+  try {
+    render();
+  } catch (renderErr) {
+    console.error(renderErr);
+  }
 }
 
 // ---------- game flow ----------
@@ -282,6 +318,7 @@ async function playerExecutes(lane) {
 }
 async function playerExecutesInner(lane) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
+  clearEchoSnapshot();
   const events = [];
   ui.busy = true;
   ui.executeMode = false;
@@ -311,6 +348,7 @@ async function playerPlays(choice) {
 async function playerPlaysInner(choice) {
   const handIndex = ui.selected;
   if (handIndex === null) return;
+  clearEchoSnapshot();
   const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
   const handEl = stage.querySelector(`[data-hand-index="${handIndex}"]`);
   const fromRect = handEl?.getBoundingClientRect() ?? null;
@@ -353,6 +391,7 @@ async function playerEndsTurn() {
 }
 async function playerEndsTurnInner() {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
+  clearEchoSnapshot();
   ui.busy = true;
   ui.selected = null;
   ui.executeMode = false;
@@ -467,8 +506,12 @@ async function playerEndsTurnInner() {
 // spend: null = all usable echoes, 0 = bank all (right-click), n = partial.
 function selectCard(handIndex, spend = null) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
+  const hadSnapshot = clearEchoSnapshot();
   const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
-  if (!card) return;
+  if (!card) {
+    if (hadSnapshot) render();
+    return;
+  }
   const avail = echoesSpentOn(state, 'player', card, true);
   const desired = spend === null ? avail : Math.max(0, Math.min(avail, spend));
   if (!canPlayCard(state, 'player', handIndex, desired)) {
@@ -506,11 +549,18 @@ function selectedEchoAvail() {
 
 function adjustEchoSpend(delta) {
   if (ui.selected === null || ui.busy) return;
+  const hadSnapshot = clearEchoSnapshot();
   const avail = selectedEchoAvail();
-  if (avail === 0) return;
+  if (avail === 0) {
+    if (hadSnapshot) render();
+    return;
+  }
   const current = typeof ui.spendEchoes === 'number' ? ui.spendEchoes : avail;
   const next = Math.max(0, Math.min(avail, current + delta));
-  if (next === current) return;
+  if (next === current) {
+    if (hadSnapshot) render();
+    return;
+  }
   if (!canPlayCard(state, 'player', ui.selected, next)) {
     sfx.denied();
     ui.hint = 'Not enough toll to spend that few echoes on this card.';
@@ -532,6 +582,7 @@ function toggleBankEchoes() {
 
 function toggleExecuteMode() {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
+  clearEchoSnapshot();
   if (ui.executeMode) {
     cancelSelection();
     return;
@@ -553,6 +604,7 @@ function toggleExecuteMode() {
 }
 
 function cancelSelection() {
+  clearEchoSnapshot();
   ui.selected = null;
   ui.spendEchoes = null;
   ui.executeMode = false;

@@ -49,7 +49,7 @@ export const CARD_POOL = [
   { id: 'grave-hound',      name: 'Grave Hound',       element: 'flame', kind: 'creature', cost: 2, atk: 3, hp: 2, art: 'hound',       text: 'Fetches deeds from buried vaults.' },
   { id: 'receipt-phoenix',  name: 'Receipt Phoenix',   element: 'flame', kind: 'creature', cost: 5, atk: 6, hp: 4, art: 'phoenix',     swift: true, text: 'Swift. Ashes itemized in full.' },
   { id: 'kiln-titan',       name: 'Kiln Titan',        element: 'flame', kind: 'creature', cost: 7, atk: 8, hp: 8, art: 'titan',       text: 'Forged from melted estate seals.' },
-  { id: 'final-notice',     name: 'Final Notice',      element: 'flame', kind: 'spell',    cost: 2, art: 'bolt',    target: 'any',           effect: { type: 'damage', base: 3, perEcho: 1 }, text: 'Deal 3 (+1/echo) to any target.' },
+  { id: 'final-notice',     name: 'Final Notice',      element: 'flame', kind: 'spell',    cost: 2, art: 'bolt',    target: 'any',           effect: { type: 'damage', base: 3, perEcho: 1 }, text: 'Deal 3 (+1/echo) to a creature or her hero.' },
   { id: 'call-the-debt',    name: 'Call the Debt',     element: 'flame', kind: 'spell',    cost: 2, art: 'summons', target: 'enemyCreature', effect: { type: 'damage', base: 2, perEcho: 2 }, text: 'Deal 2 (+2/echo) to a foe.' },
 
   // Wave — ink, tide, haunting echoes.

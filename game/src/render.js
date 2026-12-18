@@ -115,6 +115,33 @@ export function heroPanel(state, side, ui) {
   </section>`;
 }
 
+// One shared reading of a foreseen play, used by both the notary slip below
+// and main.js's hint line so the two can never disagree about what is pinned.
+export function prophecyNote(intent) {
+  if (!intent) return '';
+  if (intent.kind === 'creature') {
+    return intent.lane != null
+      ? `Pinned to ${LOT_LABELS[intent.lane]} — she cannot dodge. Station a counter across from it.`
+      : 'She must play this creature — station a counter where it lands.';
+  }
+  const card = CARD_BY_ID[intent.cardId];
+  if (intent.target && intent.target.lane !== 'hero') {
+    const lot = LOT_LABELS[intent.target.lane];
+    return intent.target.side === 'player'
+      ? `Pinned to your ${lot} — remove that target (even by Execute) to break it (−1 toll).`
+      : `Pinned to her ${lot} — kill or bounce that creature to break it (−1 toll).`;
+  }
+  if (intent.target?.lane === 'hero') {
+    return intent.target.side === 'player'
+      ? 'Aimed straight at your balance — brace your life.'
+      : 'Aimed at her own balance — let her pay it.';
+  }
+  if (card?.target === 'allEnemies') {
+    return 'Hits every ally you field — clear your board to break it (−1 toll).';
+  }
+  return 'Unconditional spell — no target to remove; plan around her turn.';
+}
+
 // Left-rail notary slip summarizing Madame Probate's hard prophecy.
 export function intentPanel(state) {
   const intent = state.intent;
@@ -130,19 +157,11 @@ export function intentPanel(state) {
     : intent.target
       ? intent.target.lane === 'hero'
         ? ` · targets <b>${intent.target.side === 'player' ? 'YOU' : 'HERSELF'}</b>`
-        : ` · targets <b>${LOT_LABELS[intent.target.lane]}</b>`
+        : ` · targets <b>${intent.target.side === 'player' ? 'your' : 'her'} ${LOT_LABELS[intent.target.lane]}</b>`
       : '';
   const shownCost = intent.effectiveCost ?? intent.cost;
   const costText = shownCost < intent.cost ? `<s>${intent.cost}</s> <b>${shownCost}</b>` : `<b>${shownCost}</b>`;
-  const note = intent.kind === 'creature'
-    ? `Pinned to ${LOT_LABELS[intent.lane]} — she cannot dodge. Station a counter across from it.`
-    : intent.target && intent.target.lane !== 'hero'
-      ? `Pinned to ${LOT_LABELS[intent.target.lane]} — remove that target (even by Execute) to break it (−1 toll).`
-      : intent.target?.lane === 'hero'
-        ? 'Aimed straight at your balance — brace your life.'
-        : CARD_BY_ID[intent.cardId]?.target === 'allEnemies'
-          ? 'Hits every ally — clear your board to break it (−1 toll).'
-          : 'Unconditional spell — plan around her turn.';
+  const note = prophecyNote(intent);
   return `<section id="intent" class="notary-slip active-prophecy">
     <div class="intent-ghost el-${intent.element}">${elementGlyph(intent.element)}<div class="intent-cost">${shownCost}</div><div class="intent-next">NEXT</div></div>
     <div>
