@@ -61,7 +61,7 @@ export function cardFace(card, opts = {}) {
     opts.uid ? `data-uid="${opts.uid}"` : '',
   ].filter(Boolean).join(' ');
 
-  return `<div class="${classes}"${style} ${data} title="${card.name} — ${card.text}">
+  return `<div class="${classes}"${style} ${data} role="button" tabindex="-1" aria-label="${card.name}, ${element.name} ${card.kind}, cost ${cost}${card.kind === 'creature' ? `, attack ${opts.atk ?? card.atk}, health ${opts.hp ?? card.hp}` : ''}. ${card.text}" title="${card.name} — ${card.text}">
     <div class="card-inner">
       <div class="card-head">
         <div class="cost-gem ${discounted ? 'discounted' : ''}">${cost}${discounted ? `<s>${card.cost}</s>` : ''}</div>
@@ -402,7 +402,7 @@ export function endHtml(state) {
   const row = (label, value) =>
     `<div class="deed-row"><span class="deed-k">${label}</span><span class="deed-dots"></span><span class="deed-v">${value}</span></div>`;
 
-  return `<div class="screen dimmed" id="end-screen">
+  return `<div class="screen dimmed" id="end-screen" role="dialog" aria-modal="true" aria-label="${won ? 'Victory' : 'Defeat'} settlement">
     <div class="settlement-deed ${won ? 'deed-win' : 'deed-loss'}">
       <div class="deed-seal-wrap" title="settlement grade">${waxSealSvg(grade, !won)}</div>
       <div class="deed-header">

@@ -115,6 +115,20 @@ function artExtras(art, e) {
     case 'golem':
       return `<path d="M74 66 h52 M86 92 h28" stroke="#ffe9b0" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>
         <circle cx="100" cy="80" r="6" fill="#ffe9b0"/>`;
+    case 'phoenix':
+      return `<path d="M100 66 q-6 26 0 48 q6-22 0-48Z" fill="#ffd966"/>
+        <path d="M52 62 q28 10 40 30 M148 62 q-28 10-40 30" stroke="#ffb27a" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    case 'treant':
+      return `<path d="M100 34 v54 M100 56 l-24-16 M100 56 l24-16 M84 118 h32" stroke="#b7e4a8" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="62" cy="42" r="4" fill="#d8ffb0"/><circle cx="138" cy="42" r="4" fill="#d8ffb0"/><circle cx="100" cy="26" r="4" fill="#d8ffb0"/>`;
+    case 'sprite':
+      return `<path d="M100 40 q10 18 0 44 q-10-26 0-44Z" fill="#c5e8ff" opacity="0.9"/>
+        <circle cx="66" cy="96" r="3.5" fill="#c5e8ff"/><circle cx="134" cy="96" r="3.5" fill="#c5e8ff"/>`;
+    case 'serpent':
+      return `<path d="M96 84 q22 6 34-8 M84 108 q24 8 44-4" stroke="#c5e8ff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.85"/>`;
+    case 'imp':
+      return `<path d="M84 96 q16 10 32 0" stroke="#ffd9b0" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <circle cx="100" cy="82" r="5" fill="#ffd966"/>`;
     case 'rain':
       return [60, 92, 124, 152].map((x) => `<path d="M${x} 126 l-6 16" stroke="${e.bright}" stroke-width="5" stroke-linecap="round"/>`).join('');
     case 'sprout':
