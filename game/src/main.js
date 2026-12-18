@@ -4,7 +4,7 @@
 import { CARD_BY_ID, FEEDS_ON, spellValue } from './cards.js';
 import {
   advanceTurn, breakProphecy, canExecute, canPlayCard, echoesSpentOn, emptyLanes,
-  executeAlly, executableLanes, legalTargets, logLine, newGame, playCard, strikePhase,
+  executeAlly, executableLanes, legalTargets, logLine, newGame, optimalEchoSpend, playCard, strikePhase,
 } from './rules.js';
 import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } from './ai.js';
 import {
@@ -14,11 +14,11 @@ import {
 import { endHtml, howtoHtml, prophecyNote, tableHtml, titleHtml } from './render.js';
 import { artDefs } from './art.js';
 import { isMuted, setMuted, sfx, unlockAudio } from './audio.js';
-import { replayShot } from './shots.js';
 import {
   codexHtml, codexKeydown, freezeCodexRecords, recordDuelResult, recordSeenFromEvents,
   recordSeenFromState, setCodexPreview, unfreezeCodexRecords, wireCodex,
 } from './codex.js';
+import { replayShot } from './shots.js';
 
 const stage = document.getElementById('stage');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -633,7 +633,8 @@ function triggerEchoSparks(handIndex) {
   flyEchoSparks(fromEl, cardEl, card.element, Math.min(echoes, 3));
 }
 
-// spend: null = all usable echoes, 0 = bank all (right-click), n = partial.
+// spend: null = smart default (full power + needed discount, bank the rest),
+// 0 = bank all (right-click), n = partial. Never silently waste capped echoes.
 function selectCard(handIndex, spend = null) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
   const hadSnapshot = clearEchoSnapshot();
@@ -643,8 +644,13 @@ function selectCard(handIndex, spend = null) {
     return;
   }
   const avail = echoesSpentOn(state, 'player', card, true);
-  const desired = spend === null ? avail : Math.max(0, Math.min(avail, spend));
+  const desired = spend === null ? optimalEchoSpend(state, 'player', card) : Math.max(0, Math.min(avail, spend));
   if (!canPlayCard(state, 'player', handIndex, desired)) {
+    // A denied pick must not leave the previous card armed behind the hint.
+    ui.selected = null;
+    ui.targets = null;
+    ui.laneTargets = null;
+    ui.preview = null;
     sfx.denied();
     ui.hint = spend === 0
       ? `Not enough toll to bank echoes on ${card.name} — it needs its echo discount. Left-click to spend.`
@@ -721,6 +727,10 @@ function toggleExecuteMode() {
     return;
   }
   if (!canExecute(state, 'player')) {
+    ui.selected = null;
+    ui.targets = null;
+    ui.laneTargets = null;
+    ui.preview = null;
     sfx.denied();
     ui.hint = 'Execute needs 1 toll and an ally that did not arrive this round (once per turn).';
     render();
@@ -942,7 +952,7 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   // Toggle keys must not machine-gun on key repeat: holding B/X/M once
   // flipped bank/execute/mute back and forth until release.
-  if (event.repeat && (key === 'b' || key === 'x' || key === 'm' || key === 'l')) return;
+  if (event.repeat && (key === 'b' || key === 'x' || key === 'm' || key === 'l' || key === 'e' || key === 'enter' || /^[1-8]$/.test(key))) return;
   // Native button activation (Tab + Enter/Space, e.g. the log toggle) wins
   // over game shortcuts: Enter on a focused button must not also play a card.
   if ((key === 'enter' || key === ' ') && event.target?.closest?.('button')) return;

@@ -4,7 +4,7 @@
 import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, rarityOf, spellPayoffText, spellValue } from './cards.js';
 import {
   DIFFICULTIES, ECHO_ATK_CAP, EXECUTE_COST, HERO_LIFE, canExecute, canPlayCard, cardOf,
-  echoesSpentOn, effectiveCost, legalTargets,
+  echoesSpentOn, effectiveCost, legalTargets, optimalEchoSpend,
 } from './rules.js';
 import { cardArt, cardBack, elementGlyph, heroPortrait, waxSealSvg } from './art.js';
 import { isMuted } from './audio.js';
@@ -111,7 +111,7 @@ export function heroPanel(state, side, ui) {
   return `<section class="hero-panel side-${side} ${state.turn === side && !state.winner ? 'active-turn' : ''}"
       id="hero-${side}" data-hero-side="${side}" ${targetable ? 'style="cursor:pointer;outline:2px solid #d94326"' : ''}>
     <div class="hero-top">
-      <div class="portrait">${heroPortrait(side)}<div class="life-seal" title="life ${Math.max(0, hero.life)} / ${hero.maxLife}">${Math.max(0, hero.life)}</div></div>
+      <div class="portrait">${heroPortrait(side)}<div class="life-seal" title="life ${Math.max(0, hero.life)} / ${hero.maxLife}"><span class="life-heart">♥</span>${Math.max(0, hero.life)}</div></div>
       <div class="hero-meta">
         <div class="hero-name">${info.name}</div>
         <div class="hero-title">${info.title}</div>
@@ -133,7 +133,7 @@ export function prophecyNote(intent) {
   if (!intent) return '';
   if (intent.kind === 'creature') {
     return intent.lane != null
-      ? `Pinned to ${LOT_LABELS[intent.lane]} — counter it there.`
+      ? `Pinned to ${LOT_LABELS[intent.lane]} — contest it there.`
       : 'She must play it — counter where it lands.';
   }
   const card = CARD_BY_ID[intent.cardId];
@@ -261,7 +261,7 @@ export function midline(state, ui = {}) {
   const muted = isMuted();
   return `<div id="midline">
     <div class="rule"></div>
-    <div id="element-ring" title="Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 damage)">${ring}<span>&nbsp;+1 vs next</span></div>
+    <div id="element-ring" title="Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 damage)">${ring}<span>&nbsp;+1 beats next</span></div>
     <div id="round-banner">— ROUND ${state.round} —</div>
     <div class="mid-tools">
       <button class="tool-btn" id="ingame-howto" ${ui.busy ? 'disabled' : ''} title="Rules (?)" aria-label="How to play">? RULES</button>
@@ -280,7 +280,7 @@ export function handFan(state, ui) {
     const card = CARD_BY_ID[id];
     const offset = i - (count - 1) / 2;
     const isSel = ui.selected === i;
-    const spend = isSel ? (ui.spendEchoes ?? true) : true;
+    const spend = isSel ? (ui.spendEchoes ?? true) : optimalEchoSpend(state, 'player', card);
     const playable = !ui.busy && state.turn === 'player' && canPlayCard(state, 'player', i, spend);
     const spent = echoesSpentOn(state, 'player', card, spend);
     return cardFace(card, {

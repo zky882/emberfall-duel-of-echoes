@@ -28,9 +28,9 @@
 .card-head { display: flex; align-items: center; gap: 5px; min-height: 25px; }
 .cost-gem {
   position: relative; flex: none;
-  width: 26px; height: 26px; border-radius: 50%;
+  width: 28px; height: 28px; border-radius: 50%;
   display: grid; place-items: center;
-  font-size: 16px; font-weight: bold; color: #fff;
+  font-size: 17.5px; font-weight: bold; color: #fff;
   background: radial-gradient(circle at 35% 28%, #f0b238, #c45d0a 60%, #6e3104);
   border: 2px solid #fff3da;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
@@ -44,10 +44,10 @@
   text-decoration-thickness: 1.5px;
 }
 .card-name {
-  font-size: 13.2px; font-weight: bold; letter-spacing: 0.01em;
+  font-size: 14px; font-weight: bold; letter-spacing: 0.01em;
   color: #2c1505; line-height: 1.06; flex: 1; min-width: 0;
 }
-.card-name.long-name { font-size: 11.8px; letter-spacing: 0; }
+.card-name.long-name { font-size: 12.5px; letter-spacing: 0; }
 .legend-star { color: #b57406; margin-left: 2px; font-size: 12px; }
 .card-head .glyph { width: 18px; height: 18px; flex: none; display: block; }
 
@@ -76,7 +76,7 @@
 .keyword-chip.fee   { background: linear-gradient(#b82c22, #6e120c); }
 
 .card-text {
-  margin-top: 2px; font-size: 10.6px; line-height: 1.2; color: #3d220a;
+  margin-top: 2px; font-size: 11px; line-height: 1.2; color: #3d220a;
   flex: 1; overflow: hidden;
   display: flex; flex-direction: column; gap: 2px;
 }
@@ -88,9 +88,9 @@
 
 .card-stats { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 2px; }
 .stat-badge {
-  min-width: 35px; height: 32px; padding: 0 5px;
+  min-width: 38px; height: 34px; padding: 0 5px;
   display: flex; align-items: center; justify-content: center; gap: 2px;
-  font-size: 19px; font-weight: bold; color: #fff;
+  font-size: 21px; font-weight: bold; color: #fff;
   border: 2px solid #fff3da;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
@@ -102,7 +102,7 @@
   border-radius: 50% 50% 5px 50%;
   background: radial-gradient(circle at 35% 28%, #f28c79, #b5180c 62%, #590c04);
 }
-.stat-badge .stat-icon { font-size: 12px; line-height: 1; }
+.stat-badge .stat-icon { font-size: 13.5px; line-height: 1; }
 .stat-badge.boosted { color: #eaffea; background: radial-gradient(circle at 35% 28%, #7ee787, #1f8a3d 62%, #0b4d20); border-color: #f7cf54; box-shadow: 0 0 14px rgba(73, 204, 114, 0.95); }
 .stat-badge.wounded { color: #ffd2c4; animation: hp-alarm 1s ease-in-out infinite; }
 @keyframes hp-alarm { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.4); } }
@@ -112,13 +112,13 @@
 .spell-foot-rule { flex: 1; border-top: 1.5px dotted rgba(99, 62, 16, 0.5); }
 
 /* Board lane cards */
-.lane-slot .card { width: 138px; height: 178px; cursor: default; --art-h: 50px; }
-.lane-slot .card-name { font-size: 12.4px; }
+.lane-slot .card { width: 144px; height: 182px; cursor: default; --art-h: 50px; }
+.lane-slot .card-name { font-size: 13px; }
 .lane-slot .card-name.long-name { font-size: 11.2px; }
 .lane-slot .card-type { font-size: 8.6px; }
-.lane-slot .card-text { font-size: 9.8px; line-height: 1.16; }
-.lane-slot .stat-badge { min-width: 32px; height: 30px; font-size: 18px; }
-.lane-slot .cost-gem { width: 24px; height: 24px; font-size: 14px; }
+.lane-slot .card-text { font-size: 10.2px; line-height: 1.16; }
+.lane-slot .stat-badge { min-width: 35px; height: 32px; font-size: 19.5px; }
+.lane-slot .cost-gem { width: 26px; height: 26px; font-size: 15.5px; }
 
 .card.sick { filter: saturate(0.45) brightness(0.84); }
 .resting-tag {
@@ -177,7 +177,7 @@
 
 /* Unclipped hand fan: all 6 cards show full names, text, and ATK/HP without overlap hiding stats */
 #hand .card {
-  width: 136px; height: 186px; --art-h: 58px;
+  width: 140px; height: 190px; --art-h: 60px;
   margin: 0 -1px;
   transform-origin: 50% 120%;
   transform: rotate(var(--rot, 0deg)) translateY(var(--lift, 0px));

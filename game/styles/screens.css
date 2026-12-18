@@ -20,8 +20,8 @@
 
 /* Title screen framed as an embossed probate ledger cover */
 .title-ledger-frame {
-  width: 1060px;
-  padding: 22px 36px 20px;
+  width: 1120px;
+  padding: 20px 32px 18px;
   border-radius: 14px;
   border: 2px solid rgba(200, 155, 79, 0.65);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 0 0 6px rgba(200, 155, 79, 0.12);
@@ -35,7 +35,7 @@
   color: #c89b4f; margin-bottom: 6px;
 }
 .game-logo {
-  font-size: 62px; font-weight: bold; letter-spacing: 0.08em; text-indent: 0.08em;
+  font-size: 66px; font-weight: bold; letter-spacing: 0.08em; text-indent: 0.08em;
   line-height: 1.04; text-align: center; white-space: nowrap;
   background: linear-gradient(180deg, #fff5dc 10%, #f0b849 48%, #d4651c 78%, #8c2c09 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -57,15 +57,15 @@
   font-size: 10px; font-weight: bold; letter-spacing: 0.2em; color: #fff6e0;
   background: #9e1b14; border-radius: 999px; padding: 1px 8px;
 }
-.hook-step b { font-size: 17px; letter-spacing: 0.06em; color: #261406; }
-.hook-step small { font-size: 12px; color: #5e3d18; font-style: italic; }
+.hook-step b { font-size: 19px; letter-spacing: 0.06em; color: #261406; }
+.hook-step small { font-size: 13px; color: #5e3d18; font-style: italic; }
 .hook-glyphs { display: inline-flex; gap: 4px; align-items: center; margin-top: 1px; }
 .hook-glyphs .glyph { width: 17px; height: 17px; display: block; }
 .hook-arrow { font-size: 22px; color: #9e1b14; font-weight: bold; }
 
-.title-fan { display: flex; justify-content: center; margin-top: 16px; height: 228px; }
+.title-fan { display: flex; justify-content: center; margin-top: 14px; height: 234px; }
 .title-fan .card { backface-visibility: hidden; -webkit-backface-visibility: hidden; outline: 1px solid transparent; }
-.title-fan .card { width: 154px; height: 214px; --art-h: 74px; margin: 0 -4px; transform-origin: 50% 125%; cursor: default; }
+.title-fan .card { width: 160px; height: 220px; --art-h: 78px; margin: 0 -4px; transform-origin: 50% 125%; cursor: default; }
 
 .difficulty-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; position: relative; z-index: 5; }
 .difficulty-label { font-size: 12px; letter-spacing: 0.22em; color: #c4ae8c; }
@@ -135,8 +135,8 @@
 /* Probate Settlement Deed (Victory / Defeat document) */
 .settlement-deed {
   position: relative;
-  width: 860px;
-  padding: 36px 56px 30px;
+  width: 940px;
+  padding: 34px 60px 28px;
   border-radius: 6px;
   color: #29180b;
   background:
@@ -176,7 +176,7 @@
 .deed-folio { font-size: 12px; font-weight: bold; letter-spacing: 0.22em; color: #7a5222; }
 .deed-title {
   margin-top: 5px;
-  font-size: 92px; font-weight: bold; letter-spacing: 0.1em; line-height: 1.04; white-space: nowrap;
+  font-size: 98px; font-weight: bold; letter-spacing: 0.1em; line-height: 1.04; white-space: nowrap;
 }
 .deed-title.victory { color: #8f1b14; text-shadow: 0 1px 0 rgba(255, 248, 220, 0.8); }
 .deed-title.defeat  { color: #36322e; }
@@ -186,15 +186,15 @@
   margin-top: 18px;
   display: flex; flex-direction: column; gap: 10px;
 }
-.deed-row { display: flex; align-items: baseline; gap: 10px; font-size: 24px; }
+.deed-row { display: flex; align-items: baseline; gap: 10px; font-size: 25px; }
 .deed-k { color: #3a220c; letter-spacing: 0.03em; white-space: nowrap; }
 .deed-dots { flex: 1; border-bottom: 2px dotted rgba(90, 58, 24, 0.45); transform: translateY(-4px); }
-.deed-v { font-size: 30px; font-weight: bold; color: #7a1810; white-space: nowrap; }
+.deed-v { font-size: 32px; font-weight: bold; color: #7a1810; white-space: nowrap; }
 .deed-loss .deed-v { color: #2b2824; }
 
 .seal-row { display: flex; gap: 6px; margin-top: 16px; flex-wrap: nowrap; justify-content: center; }
 .seal {
-  font-size: 12.2px; font-weight: bold; letter-spacing: 0.06em; color: #fff6e0;
+  font-size: 13px; font-weight: bold; letter-spacing: 0.06em; color: #fff6e0;
   background: linear-gradient(180deg, #9e1b14, #6e110c);
   border: 1.5px solid #d9a857;
   border-radius: 5px; padding: 5px 9px; white-space: nowrap;

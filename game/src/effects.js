@@ -6,6 +6,7 @@ import { elementGlyph } from './art.js';
 
 let stageEl = null;
 const sparkRuns = new Set();
+const rainTimers = new Set();
 
 export function initEffects(stage) {
   stageEl = stage;
@@ -185,7 +186,8 @@ export function flipFromRect(el, prevRect) {
 export function victoryRain() {
   if (!stageEl) return;
   for (let wave = 0; wave < 4; wave++) {
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      rainTimers.delete(timer);
       for (let i = 0; i < 18; i++) {
         const particle = document.createElement('div');
         particle.className = 'burst-particle';
@@ -200,6 +202,7 @@ export function victoryRain() {
         setTimeout(() => particle.remove(), 2000);
       }
     }, wave * 340);
+    rainTimers.add(timer);
   }
 }
 
@@ -239,6 +242,9 @@ export function hitStopShake() {
 }
 
 export function clearTransientEffects() {
+  // Cancel pending victory-rain waves so confetti cannot leak into a rematch.
+  for (const timer of rainTimers) clearTimeout(timer);
+  rainTimers.clear();
   for (const run of sparkRuns) {
     cancelAnimationFrame(run.raf);
     run.els.forEach((el) => el.remove());
