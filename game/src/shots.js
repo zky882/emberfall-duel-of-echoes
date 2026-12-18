@@ -169,12 +169,10 @@ export function replayShot(shot, seed = REPLAY_SEED) {
         element: 'stone',
         arcPath: 'M 248 706 Q 292 548 452 556',
         tokens: [
-          { x: 286, y: 612, scale: 0.95 },
           { x: 372, y: 556, scale: 1.02 },
         ],
         banner: '3 STONE ECHOES → COST 8→5 · 12 ATK',
         bannerClass: 'cover-callout',
-        tokensUnder: true,
       },
     },
     hint: `Choose Lot II for ${card.name} — 3 Stone echoes drop its cost from 8 to 5 and boost it to 12 ATK.`,
