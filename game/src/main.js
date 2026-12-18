@@ -14,13 +14,14 @@ import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
 import { artDefs } from './art.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { replayShot } from './shots.js';
+import { codexHtml, codexKeydown, recordDuelResult, recordSeenFromState, wireCodex } from './codex.js';
 
 const stage = document.getElementById('stage');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let state = null;
 let difficulty = 'standard';
-let screen = 'title'; // title | howto | game | end
+let screen = 'title'; // title | howto | codex | game | end
 let prevScreen = 'title';
 let ui = freshUi();
 let aimIndex = 0;
@@ -48,9 +49,11 @@ window.addEventListener('resize', fitStage);
 function render() {
   const table = document.getElementById('table');
   if (state) table.innerHTML = tableHtml(state, ui);
+  if (screen === 'game' || screen === 'end') recordSeenFromState(state);
   const overlay = document.getElementById('overlay');
   if (screen === 'title') overlay.innerHTML = titleHtml(difficulty);
   else if (screen === 'howto') overlay.innerHTML = howtoHtml(difficulty);
+  else if (screen === 'codex') overlay.innerHTML = codexHtml();
   else if (screen === 'end') overlay.innerHTML = endHtml(state);
   else overlay.innerHTML = '';
   wireButtons();
@@ -251,6 +254,7 @@ function startDuel(seed) {
 
 async function finishIfWon() {
   if (!state.winner) return false;
+  recordDuelResult(state);
   ui.busy = true;
   refreshHint();
   render();
@@ -584,12 +588,26 @@ function closeHowto() {
   render();
 }
 
+function openCodex() {
+  prevScreen = screen;
+  screen = 'codex';
+  render();
+}
+
+function closeCodex() {
+  screen = prevScreen === 'end' && state?.winner ? 'end' : 'title';
+  prevScreen = screen;
+  render();
+}
+
 // ---------- input wiring ----------
 
 function wireButtons() {
   const on = (id, handler) => document.getElementById(id)?.addEventListener('click', handler);
   on('play-button', () => startDuel((Math.random() * 1e9) | 0));
   on('howto-button', openHowto);
+  on('codex-button', openCodex);
+  if (screen === 'codex') wireCodex(closeCodex);
   on('ingame-howto', openHowto);
   on('howto-close', closeHowto);
   on('rematch-button', () => startDuel((Math.random() * 1e9) | 0));
@@ -684,9 +702,24 @@ document.addEventListener('keydown', (event) => {
     if (screen === 'game') render();
     return;
   }
+  if (screen === 'codex') {
+    if (key === 'escape') {
+      event.preventDefault();
+      closeCodex();
+    } else {
+      codexKeydown(event);
+    }
+    return;
+  }
+  if (screen === 'title' && key === 'c') {
+    openCodex();
+    return;
+  }
   if (screen === 'title' && (key === 'enter' || key === ' ')) {
     event.preventDefault();
-    startDuel((Math.random() * 1e9) | 0);
+    const focused = document.activeElement;
+    if (focused?.tagName === 'BUTTON' && focused.id !== 'play-button') focused.click();
+    else startDuel((Math.random() * 1e9) | 0);
     return;
   }
   if (screen === 'howto' && (key === 'enter' || key === 'escape')) {

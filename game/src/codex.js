@@ -1,0 +1,463 @@
+// codex.js — the Estate Codex: a browsable collection ledger of every card in
+// the pool, with element / kind / rarity / ownership filters, text search,
+// sorting, a per-card dossier (deck copies, keyword glossary, element
+// matchups), an interactive echo-spend simulator, and lifetime duel records
+// kept in localStorage. Fully offline; no network, no assets beyond the
+// game's own procedural card faces.
+
+import {
+  CARD_POOL, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, PLAYER_DECK_RECIPE,
+  PROBATE_DECK_RECIPE, rarityOf, spellPayoffText, spellValue,
+} from './cards.js';
+import { cardFace } from './render.js';
+import { cardBack, elementGlyph } from './art.js';
+import { sfx } from './audio.js';
+
+// ---------------------------------------------------------------------------
+// Lifetime records (localStorage, guarded so file:// and private modes work)
+// ---------------------------------------------------------------------------
+
+const STORE_KEY = 'the-dead-pay-forward.codex.v1';
+
+const EMPTY_RECORD = {
+  seen: [],          // card ids the Executor has encountered in a duel
+  duels: 0,          // finished duels
+  wins: 0,
+  losses: 0,
+  bestChain: 0,      // largest echo chain ever spent on one card
+  propheciesBroken: 0,
+  executed: 0,       // allies Executed across all duels
+  echoesKindled: 0,  // echoes earned across all duels
+  fastestWin: null,  // fewest rounds in a victory
+};
+
+let record = loadRecord();
+const countedStates = new WeakSet();
+
+function loadRecord() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return { ...EMPTY_RECORD, seen: [] };
+    const parsed = JSON.parse(raw);
+    return { ...EMPTY_RECORD, ...parsed, seen: Array.isArray(parsed.seen) ? parsed.seen : [] };
+  } catch {
+    return { ...EMPTY_RECORD, seen: [] };
+  }
+}
+
+function saveRecord() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(record));
+  } catch {
+    // Storage may be unavailable (private mode, quota); the codex still works
+    // for the session from the in-memory copy.
+  }
+}
+
+export function codexRecord() {
+  return record;
+}
+
+// Mark every card currently visible to the player as encountered: their hand,
+// both boards, and Madame Probate's foreseen ghost. Called from the render
+// loop; writes only when something new was actually seen.
+export function recordSeenFromState(state) {
+  if (!state) return;
+  const ids = new Set(record.seen);
+  const before = ids.size;
+  for (const id of state.heroes.player.hand) ids.add(id);
+  for (const side of ['player', 'probate']) {
+    for (const creature of state.lanes[side]) {
+      if (creature?.id) ids.add(creature.id);
+    }
+  }
+  if (state.intent?.cardId) ids.add(state.intent.cardId);
+  if (ids.size !== before) {
+    record.seen = [...ids];
+    saveRecord();
+  }
+}
+
+// Fold a finished duel into the lifetime record exactly once per game state.
+export function recordDuelResult(state) {
+  if (!state?.winner || countedStates.has(state)) return;
+  countedStates.add(state);
+  const stats = state.stats.player;
+  record.duels += 1;
+  if (state.winner === 'player') {
+    record.wins += 1;
+    if (record.fastestWin === null || state.round < record.fastestWin) {
+      record.fastestWin = state.round;
+    }
+  } else {
+    record.losses += 1;
+  }
+  record.bestChain = Math.max(record.bestChain, stats.biggestChain);
+  record.propheciesBroken += stats.propheciesBroken;
+  record.executed += stats.executed;
+  record.echoesKindled += stats.echoesKindled;
+  saveRecord();
+}
+
+// ---------------------------------------------------------------------------
+// Codex view state
+// ---------------------------------------------------------------------------
+
+const view = {
+  element: 'all',     // all | flame | wave | leaf | stone
+  kind: 'all',        // all | creature | spell
+  rarity: 'all',      // all | common | rare | legend
+  owner: 'all',       // all | executor | probate
+  query: '',
+  sort: 'element',    // element | cost | name
+  sealUnseen: false,  // hide faces of cards never encountered
+  selectedId: 'obsidian-colossus',
+  echoSpend: 2,       // simulator: echoes spent on the selected card
+};
+
+const RARITY_LABEL = { common: 'COMMON', rare: 'RARE', legend: 'LEGEND ★' };
+
+const KEYWORD_GLOSSARY = [
+  ['guard', 'GUARD', 'Enemy strikes across open lots must hit this creature first.'],
+  ['swift', 'SWIFT', 'Strikes the turn it arrives instead of resting.'],
+  ['haunt', 'HAUNT ×2', 'Leaves two echoes on death instead of one — three if Executed.'],
+  ['feeAura', 'FEE', "Madame Probate's toll: whenever you Execute an ally, she mends 2."],
+];
+
+function deckCopies(recipe, id) {
+  const entry = recipe.find(([cardId]) => cardId === id);
+  return entry ? entry[1] : 0;
+}
+
+function keywordsOf(card) {
+  return KEYWORD_GLOSSARY.filter(([flag]) => card[flag]);
+}
+
+function filteredCards() {
+  const query = view.query.trim().toLowerCase();
+  const cards = CARD_POOL.filter((card) => {
+    if (view.element !== 'all' && card.element !== view.element) return false;
+    if (view.kind !== 'all' && card.kind !== view.kind) return false;
+    if (view.rarity !== 'all' && rarityOf(card) !== view.rarity) return false;
+    if (view.owner === 'executor' && card.probateOnly) return false;
+    if (view.owner === 'probate' && !card.probateOnly) return false;
+    if (query && !`${card.name} ${card.text}`.toLowerCase().includes(query)) return false;
+    return true;
+  });
+  const elementOrder = Object.fromEntries(ELEMENT_KEYS.map((key, i) => [key, i]));
+  const by = {
+    element: (a, b) => elementOrder[a.element] - elementOrder[b.element]
+      || a.cost - b.cost || a.name.localeCompare(b.name),
+    cost: (a, b) => a.cost - b.cost || a.name.localeCompare(b.name),
+    name: (a, b) => a.name.localeCompare(b.name),
+  };
+  return cards.sort(by[view.sort]);
+}
+
+function selectedCard(cards) {
+  return cards.find((card) => card.id === view.selectedId) ?? cards[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// HTML pieces
+// ---------------------------------------------------------------------------
+
+function chipRow(group, options) {
+  return `<div class="codex-chip-row" role="group" aria-label="${group}">
+    ${options.map(([value, label]) => `<button class="codex-chip ${view[group] === value ? 'chosen' : ''}"
+      data-codex-filter="${group}" data-codex-value="${value}"
+      aria-pressed="${view[group] === value}">${label}</button>`).join('')}
+  </div>`;
+}
+
+function statsStrip() {
+  const seenCount = record.seen.filter((id) => CARD_POOL.some((c) => c.id === id)).length;
+  const total = CARD_POOL.length;
+  const pct = Math.round((seenCount / total) * 100);
+  const winRate = record.duels > 0 ? `${Math.round((record.wins / record.duels) * 100)}%` : '—';
+  const cells = [
+    ['CARDS WITNESSED', `${seenCount} / ${total}`],
+    ['DUELS SETTLED', record.duels],
+    ['WINS · LOSSES', `${record.wins} · ${record.losses}`],
+    ['WIN RATE', winRate],
+    ['BEST ECHO CHAIN', record.bestChain > 0 ? `×${record.bestChain}` : '—'],
+    ['PROPHECIES BROKEN', record.propheciesBroken],
+    ['ALLIES EXECUTED', record.executed],
+    ['FASTEST SETTLEMENT', record.fastestWin ? `round ${record.fastestWin}` : '—'],
+  ];
+  return `<div class="codex-stats">
+    ${cells.map(([label, value]) => `<div class="codex-stat"><b>${value}</b><span>${label}</span></div>`).join('')}
+    <div class="codex-progress" title="Collection witnessed: ${pct}%">
+      <div class="codex-progress-fill" style="width:${pct}%"></div>
+      <span>${pct}% WITNESSED</span>
+    </div>
+  </div>`;
+}
+
+function cardTile(card, isSelected) {
+  const seen = record.seen.includes(card.id);
+  const sealed = view.sealUnseen && !seen;
+  const rarity = rarityOf(card);
+  const face = sealed
+    ? `<div class="codex-sealed">${cardBack()}<div class="codex-sealed-tag">SEALED<br>${ELEMENTS[card.element].name} · ${RARITY_LABEL[rarity]}</div></div>`
+    : cardFace(card);
+  return `<button class="codex-tile ${isSelected ? 'selected' : ''} ${seen ? '' : 'unseen'}"
+      data-codex-card="${card.id}"
+      aria-label="${sealed ? `Sealed ${ELEMENTS[card.element].name} card, not yet witnessed` : `${card.name}, ${ELEMENTS[card.element].name} ${card.kind}, cost ${card.cost}${seen ? '' : ', not yet witnessed'}`}">
+    <span class="codex-tile-face">${face}</span>
+    ${seen ? '' : '<span class="codex-unseen-ribbon">UNSEEN</span>'}
+    ${card.probateOnly ? '<span class="codex-probate-ribbon">PROBATE</span>' : ''}
+  </button>`;
+}
+
+function echoSimulator(card) {
+  const spend = view.echoSpend;
+  const toll = Math.max(0, card.cost - spend);
+  let payoff;
+  if (card.kind === 'creature') {
+    const atk = card.atk + Math.min(spend, 4);
+    payoff = `<b>${card.atk} → ${atk} ATK</b> · ${card.hp} HP${spend > 4 ? ' (attack bonus caps at +4)' : ''}`;
+  } else {
+    payoff = `<b>${spellPayoffText(card, spend) || card.text}</b>`;
+    if (card.effect?.cap != null && spend > card.effect.cap) {
+      payoff += ` <small>(power caps at ${card.effect.cap} echo${card.effect.cap > 1 ? 'es' : ''}; extra echoes still cut the toll)</small>`;
+    }
+  }
+  const pips = Array.from({ length: 6 }, (_, i) =>
+    `<span class="codex-echo-pip ${i < spend ? 'lit' : ''}">${elementGlyph(card.element)}</span>`).join('');
+  return `<div class="codex-sim">
+    <h3>ECHO SIMULATOR</h3>
+    <p class="codex-sim-note">The dead pay forward: each matching
+      ${ELEMENTS[card.element].name} echo spent on ${card.name} cuts its toll by 1
+      and feeds its power. Try it:</p>
+    <div class="codex-sim-controls">
+      <button class="codex-step" data-codex-echo="-1" aria-label="Spend one fewer echo" ${spend === 0 ? 'disabled' : ''}>−</button>
+      <div class="codex-echo-pips">${pips}</div>
+      <button class="codex-step" data-codex-echo="1" aria-label="Spend one more echo" ${spend === 6 ? 'disabled' : ''}>+</button>
+    </div>
+    <div class="codex-sim-readout">
+      <span>SPEND <b>${spend}</b> ECHO${spend === 1 ? '' : 'ES'}</span>
+      <span>TOLL <b>${card.cost} → ${toll}</b></span>
+      <span>${payoff}</span>
+    </div>
+  </div>`;
+}
+
+function detailPanel(card) {
+  if (!card) {
+    return `<aside class="codex-detail"><p class="codex-empty-note">
+      No card in the ledger matches those filters. Loosen a seal or two.</p></aside>`;
+  }
+  const seen = record.seen.includes(card.id);
+  const sealed = view.sealUnseen && !seen;
+  const rarity = rarityOf(card);
+  const feedsOn = FEEDS_ON[card.element];
+  const fedBy = ELEMENT_KEYS.find((key) => FEEDS_ON[key] === card.element);
+  const keywords = keywordsOf(card);
+  const arrival = card.onPlay === 'draw' ? 'Arrives: draw a card.'
+    : card.onPlay === 'mend' ? 'Arrives: mend your hero 2.'
+    : card.onDeath === 'draw' ? 'Death: draw a card, plus its echo.'
+    : '';
+  const rows = [
+    ['ELEMENT', `${ELEMENTS[card.element].name} — feeds on ${ELEMENTS[feedsOn].name} (+1 dmg), fed on by ${ELEMENTS[fedBy].name}`],
+    ['RARITY', `${RARITY_LABEL[rarity]} (toll ${card.cost})`],
+    ['IN YOUR DECK', deckCopies(PLAYER_DECK_RECIPE, card.id) > 0
+      ? `${deckCopies(PLAYER_DECK_RECIPE, card.id)} cop${deckCopies(PLAYER_DECK_RECIPE, card.id) > 1 ? 'ies' : 'y'} of 32`
+      : '— not dealt to the Executor'],
+    ['IN HER DECK', deckCopies(PROBATE_DECK_RECIPE, card.id) > 0
+      ? `${deckCopies(PROBATE_DECK_RECIPE, card.id)} cop${deckCopies(PROBATE_DECK_RECIPE, card.id) > 1 ? 'ies' : 'y'} of 32`
+      : '— she never holds it'],
+    ['WITNESSED', seen ? 'Yes — entered in your ledger' : 'Not yet — meet it in a duel'],
+    ...(arrival ? [['TRIGGER', arrival]] : []),
+    ...(card.kind === 'spell' && card.effect
+      ? [['ECHO SCALING', spellPayoffText(card, 3) || '—']]
+      : []),
+  ];
+  return `<aside class="codex-detail" aria-label="Card dossier">
+    <div class="codex-detail-face">${sealed
+      ? `<div class="codex-sealed big">${cardBack()}<div class="codex-sealed-tag">SEALED ENTRY</div></div>`
+      : cardFace(card)}</div>
+    <h2>${sealed ? 'Sealed Entry' : card.name}</h2>
+    <p class="codex-detail-flavor">${sealed
+      ? 'The court keeps this page waxed shut until you witness the card across the table.'
+      : card.text}</p>
+    ${keywords.length ? `<div class="codex-keywords">${keywords.map(([, label, gloss]) =>
+      `<p><b>${label}</b> — ${gloss}</p>`).join('')}</div>` : ''}
+    <div class="codex-detail-rows">
+      ${rows.map(([k, v]) => `<div class="codex-detail-row"><span>${k}</span><b>${v}</b></div>`).join('')}
+    </div>
+    ${sealed ? '' : echoSimulator(card)}
+  </aside>`;
+}
+
+function mechanicsNote() {
+  return `<div class="codex-mechanics">
+    <h3>HOW ECHOES ARE OWED</h3>
+    <p>When a creature dies — struck down, or <b>Executed</b> by its own side for
+    1 toll — it leaves an <b>echo</b> of its element
+    ${ELEMENT_KEYS.map((key) => elementGlyph(key)).join('')}. The next card you
+    play of that element may spend echoes: <b>−1 toll</b> each, <b>+1 attack</b>
+    each for creatures (max +4), or scaled spell power. Spend few with
+    <b>−/+</b>, bank them all with <b>B</b> — the dead are patient, but Madame
+    Probate's foreseen ghost is not.</p>
+  </div>`;
+}
+
+export function codexHtml() {
+  const cards = filteredCards();
+  const current = selectedCard(cards);
+  if (current) view.selectedId = current.id;
+  const elementOptions = [['all', 'ALL ELEMENTS'],
+    ...ELEMENT_KEYS.map((key) => [key, `${elementGlyph(key)} ${ELEMENTS[key].name.toUpperCase()}`])];
+  return `<div class="screen" id="codex-screen" role="dialog" aria-modal="true" aria-label="Estate Codex">
+    <div class="codex-panel">
+      <header class="codex-header">
+        <div>
+          <div class="codex-kicker">PROBATE COURT · COLLECTION LEDGER</div>
+          <h1>ESTATE CODEX</h1>
+        </div>
+        <div class="codex-header-actions">
+          <label class="codex-search">
+            <span aria-hidden="true">⌕</span>
+            <input id="codex-search" type="search" placeholder="Search name or text…  ( / )"
+              value="${view.query.replace(/"/g, '&quot;')}" aria-label="Search cards">
+          </label>
+          <button class="big-button secondary codex-close" id="codex-close">RETURN [ESC]</button>
+        </div>
+      </header>
+      ${statsStrip()}
+      <div class="codex-filters">
+        ${chipRow('element', elementOptions)}
+        ${chipRow('kind', [['all', 'ALL KINDS'], ['creature', 'CREATURES'], ['spell', 'SPELLS']])}
+        ${chipRow('rarity', [['all', 'ALL RARITIES'], ['common', 'COMMON'], ['rare', 'RARE'], ['legend', 'LEGEND ★']])}
+        ${chipRow('owner', [['all', 'BOTH DECKS'], ['executor', 'YOUR DECK'], ['probate', 'HER EXCLUSIVES']])}
+        ${chipRow('sort', [['element', 'SORT: ELEMENT'], ['cost', 'SORT: TOLL'], ['name', 'SORT: NAME']])}
+        <button class="codex-chip ${view.sealUnseen ? 'chosen' : ''}" id="codex-seal-toggle"
+          aria-pressed="${view.sealUnseen}">SEAL UNSEEN</button>
+      </div>
+      <div class="codex-body">
+        <div class="codex-grid-wrap">
+          <div class="codex-count">${cards.length} of ${CARD_POOL.length} entries shown ·
+            arrow keys browse · Enter opens the dossier</div>
+          <div class="codex-grid" role="listbox" aria-label="Cards">
+            ${cards.map((card) => cardTile(card, current?.id === card.id)).join('')
+              || '<p class="codex-empty-note">The ledger page is blank under those seals.</p>'}
+          </div>
+          ${mechanicsNote()}
+        </div>
+        ${detailPanel(current)}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Wiring: main.js renders codexHtml() into #overlay, then calls wireCodex
+// with a close callback. Filter / selection changes re-render in place so
+// the rest of the game never has to know codex internals.
+// ---------------------------------------------------------------------------
+
+let closeCodex = () => {};
+
+function rerenderCodex(focusSearch = false) {
+  const overlay = document.getElementById('overlay');
+  if (!overlay) return;
+  const grid = overlay.querySelector('.codex-grid');
+  const scrollTop = grid ? grid.scrollTop : 0;
+  overlay.innerHTML = codexHtml();
+  wireCodex(closeCodex);
+  const nextGrid = overlay.querySelector('.codex-grid');
+  if (nextGrid) nextGrid.scrollTop = scrollTop;
+  if (focusSearch) {
+    const input = document.getElementById('codex-search');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+}
+
+export function wireCodex(onClose) {
+  closeCodex = onClose;
+  const root = document.getElementById('codex-screen');
+  if (!root) return;
+
+  document.getElementById('codex-close')?.addEventListener('click', () => {
+    sfx.select();
+    closeCodex();
+  });
+
+  root.querySelectorAll('[data-codex-filter]').forEach((button) => {
+    button.addEventListener('click', () => {
+      view[button.dataset.codexFilter] = button.dataset.codexValue;
+      sfx.select();
+      rerenderCodex();
+    });
+  });
+
+  document.getElementById('codex-seal-toggle')?.addEventListener('click', () => {
+    view.sealUnseen = !view.sealUnseen;
+    sfx.select();
+    rerenderCodex();
+  });
+
+  root.querySelectorAll('[data-codex-card]').forEach((tile) => {
+    tile.addEventListener('click', () => {
+      view.selectedId = tile.dataset.codexCard;
+      sfx.select();
+      rerenderCodex();
+      document.querySelector(`[data-codex-card="${view.selectedId}"]`)?.focus();
+    });
+  });
+
+  root.querySelectorAll('[data-codex-echo]').forEach((button) => {
+    button.addEventListener('click', () => {
+      view.echoSpend = Math.max(0, Math.min(6, view.echoSpend + Number(button.dataset.codexEcho)));
+      sfx.echo();
+      rerenderCodex();
+    });
+  });
+
+  const search = document.getElementById('codex-search');
+  search?.addEventListener('input', () => {
+    view.query = search.value;
+    rerenderCodex(true);
+  });
+  search?.addEventListener('keydown', (event) => {
+    // Keep typing in the search box from triggering game shortcuts; Escape
+    // still leaves the codex via the handler in main.js.
+    if (event.key !== 'Escape') event.stopPropagation();
+  });
+}
+
+// Keyboard browsing while the codex is open. Returns true when the key was
+// consumed so main.js can skip its duel shortcuts. Escape is left to main.js,
+// which owns screen transitions.
+export function codexKeydown(event) {
+  const key = event.key.toLowerCase();
+  if (key === '/') {
+    event.preventDefault();
+    document.getElementById('codex-search')?.focus();
+    return true;
+  }
+  const cards = filteredCards();
+  if (cards.length === 0) return false;
+  const index = Math.max(0, cards.findIndex((card) => card.id === view.selectedId));
+  const columns = 6;
+  let next = null;
+  if (key === 'arrowright') next = Math.min(cards.length - 1, index + 1);
+  else if (key === 'arrowleft') next = Math.max(0, index - 1);
+  else if (key === 'arrowdown') next = Math.min(cards.length - 1, index + columns);
+  else if (key === 'arrowup') next = Math.max(0, index - columns);
+  else if (key === 'home') next = 0;
+  else if (key === 'end') next = cards.length - 1;
+  if (next === null) return false;
+  event.preventDefault();
+  view.selectedId = cards[next].id;
+  sfx.select();
+  rerenderCodex();
+  const tile = document.querySelector(`[data-codex-card="${view.selectedId}"]`);
+  tile?.focus();
+  tile?.scrollIntoView({ block: 'nearest' });
+  return true;
+}

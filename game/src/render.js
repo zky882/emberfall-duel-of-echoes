@@ -356,8 +356,9 @@ export function titleHtml(difficulty = 'standard') {
       <div class="menu-buttons">
         <button class="big-button" id="play-button">OPEN THE LEDGER</button>
         <button class="big-button secondary" id="howto-button">HOW TO PLAY</button>
+        <button class="big-button secondary" id="codex-button">ESTATE CODEX</button>
       </div>
-      <div class="title-controls"><b>Click</b> card → lot/target &nbsp;·&nbsp; <b>X</b> execute ally &nbsp;·&nbsp; <b>−/+</b> echoes spent &nbsp;·&nbsp; <b>B</b> bank all &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>M</b> mute</div>
+      <div class="title-controls"><b>Click</b> card → lot/target &nbsp;·&nbsp; <b>X</b> execute ally &nbsp;·&nbsp; <b>−/+</b> echoes spent &nbsp;·&nbsp; <b>B</b> bank all &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>C</b> codex &nbsp;·&nbsp; <b>M</b> mute</div>
     </div>
   </div>`;
 }
@@ -424,6 +425,7 @@ export function endHtml(state) {
       ${seals ? `<div class="seal-row">${seals}</div>` : ''}
       <div class="menu-buttons end-buttons">
         <button class="big-button" id="rematch-button">DUEL AGAIN</button>
+        <button class="big-button secondary" id="codex-button">CODEX</button>
         <button class="big-button secondary" id="title-button">TITLE</button>
       </div>
       <div class="deed-foot">press <b>R</b> for a rematch</div>
