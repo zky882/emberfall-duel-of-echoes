@@ -342,6 +342,13 @@ function echoSnapshotOverlay(snap) {
         ${snap.sub ? `<div class="snap-banner-sub">${snap.sub}</div>` : ''}
       </div>`
     : '';
+  // Cover pose: arc + tokens slide UNDER the hand cards (z-index below the
+  // fan) so the yellow tokens peek out from behind the cards instead of
+  // covering card names/stats; the banner stays on top.
+  if (snap.tokensUnder) {
+    return `<div class="snap-underlay" aria-hidden="true">${arc}${tokens}</div>`
+      + `<div class="snap-overlay" aria-hidden="true">${banner}</div>`;
+  }
   return `<div class="snap-overlay" aria-hidden="true">${arc}${tokens}${banner}</div>`;
 }
 
