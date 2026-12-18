@@ -10,8 +10,8 @@ import { cardArt, cardBack, elementGlyph, heroPortrait, waxSealSvg } from './art
 import { isMuted } from './audio.js';
 
 const HERO_INFO = {
-  player:  { name: 'The Executor',   title: 'collects what the fallen leave' },
-  probate: { name: 'Madame Probate', title: 'she has already read your will' },
+  player:  { name: 'The Executor',   title: 'collects the fallen' },
+  probate: { name: 'Madame Probate', title: 'has read your will' },
 };
 
 const LOT_LABELS = ['LOT I', 'LOT II', 'LOT III'];
@@ -133,7 +133,7 @@ export function prophecyNote(intent) {
   if (!intent) return '';
   if (intent.kind === 'creature') {
     return intent.lane != null
-      ? `Pinned to ${LOT_LABELS[intent.lane]} — contest it there.`
+      ? `Pinned to ${LOT_LABELS[intent.lane]} — counter it there.`
       : 'She must play it — counter where it lands.';
   }
   const card = CARD_BY_ID[intent.cardId];
@@ -194,7 +194,7 @@ export function foeHand(state) {
   const count = state.heroes.probate.hand.length;
   const backs = Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
-    return `<div class="card-back" style="--rot:${offset * 4.5}deg;--lift:${Math.abs(offset) * 3.5}px;z-index:${i}">${cardBack()}</div>`;
+    return `<div class="card-back" style="--rot:${offset * 3.5}deg;--lift:${Math.abs(offset) * 2.5}px;z-index:${i}">${cardBack()}</div>`;
   }).join('');
   return `<div class="foe-hand" title="Madame Probate holds ${count} cards">${backs}</div>`;
 }
@@ -392,7 +392,7 @@ export function titleHtml(difficulty = 'standard') {
   const fanIds = ['elder-treant', 'haunted-ledger', 'obsidian-colossus', 'receipt-phoenix', 'estate-auction'];
   const fan = fanIds.map((id, i) => {
     const offset = i - 2;
-    return cardFace(CARD_BY_ID[id], { rot: offset * 5.2, lift: Math.abs(offset) * 10, z: 5 - Math.abs(offset) });
+    return cardFace(CARD_BY_ID[id], { rot: offset * 6.4, lift: Math.abs(offset) * 13, z: 5 - Math.abs(offset) });
   }).join('');
   return `<div class="screen title-screen" id="title-screen">${muteCorner(true)}
     <div class="title-ledger-frame">
@@ -403,7 +403,7 @@ export function titleHtml(difficulty = 'standard') {
         <span class="hook-arrow">➔</span>
         <div class="hook-step"><span class="hook-num">II</span><b>ECHO OWED</b><small class="hook-glyphs">${elementGlyph('flame')}${elementGlyph('wave')}${elementGlyph('leaf')}${elementGlyph('stone')}</small></div>
         <span class="hook-arrow">➔</span>
-        <div class="hook-step"><span class="hook-num">III</span><b>−1 TOLL · +1 ATK/DMG</b><small>feeds next same-element card</small></div>
+        <div class="hook-step"><span class="hook-num">III</span><b>−1 TOLL · +1 ATK/DMG</b><small>next same-element card</small></div>
       </div>
       <div class="title-fan">${fan}</div>
       <div class="difficulty-row" role="group" aria-label="difficulty">
@@ -416,7 +416,7 @@ export function titleHtml(difficulty = 'standard') {
         <button class="big-button secondary" id="howto-button">HOW TO PLAY</button>
         <button class="big-button secondary" id="codex-button">ESTATE CODEX</button>
       </div>
-      <div class="title-legend"><span class="legend-star">★</span> Legend (toll 6+) &nbsp;·&nbsp; <span class="diff-hp">♥</span> Madame Probate's starting life</div>
+      <div class="title-legend"><span class="legend-star">★</span> Legend (toll 6+) &nbsp;·&nbsp; <b>FORESEEN:</b> her next play is pinned to its lot — counter it</div>
     </div>
   </div>`;
 }
