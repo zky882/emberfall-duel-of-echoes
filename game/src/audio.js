@@ -9,7 +9,7 @@ function ensureContext() {
     if (!AudioCtor) return null;
     context = new AudioCtor();
   }
-  if (context.state === 'suspended') context.resume();
+  if (context.state === 'suspended') context.resume().catch(() => {});
   return context;
 }
 

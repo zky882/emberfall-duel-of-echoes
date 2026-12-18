@@ -25,7 +25,7 @@
   overflow: hidden;
 }
 
-.card-head { display: flex; align-items: center; gap: 4px; min-height: 25px; }
+.card-head { display: flex; align-items: center; gap: 5px; min-height: 25px; }
 .cost-gem {
   position: relative; flex: none;
   width: 26px; height: 26px; border-radius: 50%;
@@ -38,9 +38,9 @@
 }
 .cost-gem.discounted { background: radial-gradient(circle at 35% 28%, #8affaa, #1c8c3f 58%, #0a451c); }
 .cost-gem s {
-  position: absolute; left: -9px; top: -8px;
-  font-size: 10px; color: #6e3104; background: #fff4dd;
-  border: 1px solid #b88435; border-radius: 7px; padding: 0 3px;
+  position: absolute; right: -4px; bottom: -5px; z-index: 2;
+  font-size: 9px; line-height: 1.05; color: #6e3104; background: #fff4dd;
+  border: 1px solid #b88435; border-radius: 6px; padding: 0 2.5px;
   text-decoration-thickness: 1.5px;
 }
 .card-name {

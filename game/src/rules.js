@@ -130,7 +130,7 @@ export function legalTargets(state, side, card) {
   const foe = otherSide(side);
   const targets = [];
   if (card.target === 'any') {
-    targets.push({ side: foe, lane: 'hero' }, { side, lane: 'hero' });
+    targets.push({ side: foe, lane: 'hero' });
     for (const s of [side, foe]) {
       state.lanes[s].forEach((creature, lane) => {
         if (creature) targets.push({ side: s, lane });

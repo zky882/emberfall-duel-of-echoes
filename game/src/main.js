@@ -14,7 +14,10 @@ import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
 import { artDefs } from './art.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { replayShot } from './shots.js';
-import { codexHtml, codexKeydown, recordDuelResult, recordSeenFromState, wireCodex } from './codex.js';
+import {
+  codexHtml, codexKeydown, recordDuelResult, recordSeenFromEvents,
+  recordSeenFromState, setCodexPreview, wireCodex,
+} from './codex.js';
 
 const stage = document.getElementById('stage');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -75,9 +78,9 @@ function defaultHint() {
   if (state.round === 1 && stats.cardsPlayed === 0) {
     const intent = state.intent;
     if (intent?.kind === 'creature' && intent.lane != null) {
-      return `Her FORESEEN ghost must enter LOT ${['I', 'II', 'III'][intent.lane]} next turn — station a counter across from it, or play a glowing card.`;
+      return `Her FORESEEN ghost must enter LOT ${['I', 'II', 'III'][intent.lane]} next turn — she cannot dodge. Station a counter across from it.`;
     }
-    if (intent?.target) {
+    if (intent?.target && intent.target.lane !== 'hero') {
       return 'Her FORESEEN spell is pinned to its target — remove that target to break her prophecy (−1 toll).';
     }
     return 'Click a glowing card, then choose an open lot. Creatures strike when you press END TURN [E].';
@@ -90,7 +93,10 @@ function defaultHint() {
     return 'Echoes are owed: play a matching-element card for −1 toll and +1 atk per echo (or B to bank).';
   }
   if (state.intent && state.round <= 3) {
-    return 'Her foreseen play sits as a ghost on the board. Counter the lot — or Execute to break her prophecy.';
+    if (state.intent.kind === 'spell' && state.intent.target && state.intent.target.lane !== 'hero') {
+      return 'Her foreseen spell is pinned to its target — remove or Execute that ally to break her prophecy (−1 toll).';
+    }
+    return 'Her foreseen creature is pinned to its lot — station a counter across from it before ending your turn.';
   }
   return 'Play a card, press [X] to Execute an ally for bonus echoes, or [E] to end turn.';
 }
@@ -115,6 +121,7 @@ function echoTrayElement(side) {
 }
 
 async function animateEvents(events, pace = 1) {
+  recordSeenFromEvents(events);
   for (const event of events) {
     switch (event.type) {
       case 'strikeCreature': {
@@ -379,9 +386,9 @@ async function playerEndsTurnInner() {
       await animateEvents(events);
     } else if (res.play) {
       const p = res.play;
-      state.intent = null;
-      events.push({ type: 'prophecyFulfilled', cardId: p.card.id });
       if (playCard(state, 'probate', p.handIndex, p.choice, events)) {
+        state.intent = null;
+        events.unshift({ type: 'prophecyFulfilled', cardId: p.card.id });
         if (p.card.kind === 'creature') {
           ui.justPlayedUid = state.lanes.probate[p.choice.lane]?.uid ?? null;
           sfx.play();
@@ -391,6 +398,10 @@ async function playerEndsTurnInner() {
         ui.justPlayedUid = null;
         render();
         await sleep(320);
+      } else {
+        breakProphecy(state, events);
+        render();
+        await animateEvents(events);
       }
     }
   }
@@ -433,11 +444,20 @@ async function playerEndsTurnInner() {
 
   events = [];
   advanceTurn(state, events);
+  if (state.winner) {
+    render();
+    await animateEvents(events);
+    await finishIfWon();
+    return;
+  }
   state.intent = foreseeIntent(state);
-  ui.busy = false;
   refreshHint();
   render();
   await animateEvents(events);
+  if (await finishIfWon()) return;
+  ui.busy = false;
+  refreshHint();
+  render();
   showBanner('YOUR TURN');
   sfx.turn();
 }
@@ -608,7 +628,7 @@ function wireButtons() {
   on('howto-button', openHowto);
   on('codex-button', openCodex);
   if (screen === 'codex') wireCodex(closeCodex);
-  on('ingame-howto', openHowto);
+  on('ingame-howto', () => { if (!ui.busy) openHowto(); });
   on('howto-close', closeHowto);
   on('rematch-button', () => startDuel((Math.random() * 1e9) | 0));
   on('title-button', () => { screen = 'title'; prevScreen = 'title'; render(); });
@@ -731,6 +751,10 @@ document.addEventListener('keydown', (event) => {
     startDuel((Math.random() * 1e9) | 0);
     return;
   }
+  if (screen === 'end' && key === 'c') {
+    openCodex();
+    return;
+  }
   if (screen !== 'game' || !state || ui.busy) return;
   if (key === '?' || key === 'h') {
     openHowto();
@@ -795,13 +819,15 @@ function boot() {
   if (shot) {
     document.body.classList.add('shot-mode');
     const replay = replayShot(shot, seed);
+    if (replay.codexPreview) {
+      setCodexPreview(replay.codexPreview.record, replay.codexPreview.opts);
+    }
     state = replay.state;
     screen = replay.screen;
     ui = { ...freshUi(), ...replay.ui };
     refreshHint();
     if (replay.hint) ui.hint = replay.hint;
     render();
-    if (screen === 'end' && state.winner === 'player') victoryRain();
     return;
   }
   if (params.has('seed')) {

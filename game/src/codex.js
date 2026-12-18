@@ -7,8 +7,9 @@
 
 import {
   CARD_POOL, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, PLAYER_DECK_RECIPE,
-  PROBATE_DECK_RECIPE, rarityOf, spellPayoffText, spellValue,
+  PROBATE_DECK_RECIPE, rarityOf, spellPayoffText,
 } from './cards.js';
+import { ECHO_ATK_CAP } from './rules.js';
 import { cardFace } from './render.js';
 import { cardBack, elementGlyph } from './art.js';
 import { sfx } from './audio.js';
@@ -32,6 +33,7 @@ const EMPTY_RECORD = {
 };
 
 let record = loadRecord();
+let persistRecords = true;
 const countedStates = new WeakSet();
 
 function loadRecord() {
@@ -46,6 +48,7 @@ function loadRecord() {
 }
 
 function saveRecord() {
+  if (!persistRecords) return;
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(record));
   } catch {
@@ -56,6 +59,33 @@ function saveRecord() {
 
 export function codexRecord() {
   return record;
+}
+
+// Used by reproducible ?shot=codex previews without touching the user's localStorage.
+export function setCodexPreview(previewRecord, opts = {}) {
+  persistRecords = false;
+  record = {
+    ...EMPTY_RECORD,
+    ...previewRecord,
+    seen: Array.isArray(previewRecord?.seen) ? [...previewRecord.seen] : [],
+  };
+  if (opts.selectedId) view.selectedId = opts.selectedId;
+  if (typeof opts.echoSpend === 'number') view.echoSpend = opts.echoSpend;
+  if (typeof opts.sealUnseen === 'boolean') view.sealUnseen = opts.sealUnseen;
+}
+
+// Mark cards seen via played spells / summons / deaths (captures Probate-exclusive spells).
+export function recordSeenFromEvents(events) {
+  if (!Array.isArray(events) || events.length === 0) return;
+  const ids = new Set(record.seen);
+  const before = ids.size;
+  for (const event of events) {
+    if (event?.cardId) ids.add(event.cardId);
+  }
+  if (ids.size !== before) {
+    record.seen = [...ids];
+    saveRecord();
+  }
 }
 
 // Mark every card currently visible to the player as encountered: their hand,
@@ -210,34 +240,38 @@ function cardTile(card, isSelected) {
   </button>`;
 }
 
+function maxSimEchoes(card) {
+  return Math.max(0, Math.min(6, card?.cost ?? 0));
+}
+
 function echoSimulator(card) {
-  const spend = view.echoSpend;
+  const maxSpend = maxSimEchoes(card);
+  const spend = Math.max(0, Math.min(view.echoSpend, maxSpend));
   const toll = Math.max(0, card.cost - spend);
   let payoff;
   if (card.kind === 'creature') {
-    const atk = card.atk + Math.min(spend, 4);
-    payoff = `<b>${card.atk} → ${atk} ATK</b> · ${card.hp} HP${spend > 4 ? ' (attack bonus caps at +4)' : ''}`;
+    const atk = card.atk + Math.min(spend, ECHO_ATK_CAP);
+    const notes = [];
+    if (spend > ECHO_ATK_CAP) notes.push(`ATK cap +${ECHO_ATK_CAP}`);
+    if (card.cost > 6) notes.push(`up to ${card.cost} echoes cut toll to 0`);
+    payoff = `<b>${card.atk} → ${atk} ATK</b> · ${card.hp} HP${notes.length ? ` <small>(${notes.join('; ')})</small>` : ''}`;
   } else {
     payoff = `<b>${spellPayoffText(card, spend) || card.text}</b>`;
     if (card.effect?.cap != null && spend > card.effect.cap) {
-      payoff += ` <small>(power caps at ${card.effect.cap} echo${card.effect.cap > 1 ? 'es' : ''}; extra echoes still cut the toll)</small>`;
+      payoff += ` <small>(power caps at ${card.effect.cap} echo${card.effect.cap > 1 ? 'es' : ''}; extra still cuts toll)</small>`;
     }
   }
-  const pips = Array.from({ length: 6 }, (_, i) =>
+  const pips = Array.from({ length: maxSpend }, (_, i) =>
     `<span class="codex-echo-pip ${i < spend ? 'lit' : ''}">${elementGlyph(card.element)}</span>`).join('');
   return `<div class="codex-sim">
-    <h3>ECHO SIMULATOR</h3>
-    <p class="codex-sim-note">The dead pay forward: each matching
-      ${ELEMENTS[card.element].name} echo spent on ${card.name} cuts its toll by 1
-      and feeds its power. Try it:</p>
+    <h3>ECHO SIMULATOR <small>MAX ${card.cost} ECHO${card.cost === 1 ? '' : 'ES'}</small></h3>
     <div class="codex-sim-controls">
-      <button class="codex-step" data-codex-echo="-1" aria-label="Spend one fewer echo" ${spend === 0 ? 'disabled' : ''}>−</button>
+      <button class="codex-step" data-codex-echo="-1" aria-label="Spend one fewer echo" ${spend <= 0 ? 'disabled' : ''}>−</button>
       <div class="codex-echo-pips">${pips}</div>
-      <button class="codex-step" data-codex-echo="1" aria-label="Spend one more echo" ${spend === 6 ? 'disabled' : ''}>+</button>
+      <button class="codex-step" data-codex-echo="1" aria-label="Spend one more echo" ${spend >= maxSpend ? 'disabled' : ''}>+</button>
     </div>
     <div class="codex-sim-readout">
-      <span>SPEND <b>${spend}</b> ECHO${spend === 1 ? '' : 'ES'}</span>
-      <span>TOLL <b>${card.cost} → ${toll}</b></span>
+      <span>SPEND <b>${spend}/${card.cost}</b> · TOLL <b>${card.cost} → ${toll}</b></span>
       <span>${payoff}</span>
     </div>
   </div>`;
@@ -270,7 +304,11 @@ function detailPanel(card) {
     ['WITNESSED', seen ? 'Yes — entered in your ledger' : 'Not yet — meet it in a duel'],
     ...(arrival ? [['TRIGGER', arrival]] : []),
     ...(card.kind === 'spell' && card.effect
-      ? [['ECHO SCALING', spellPayoffText(card, 3) || '—']]
+      ? (() => {
+        const cap = card.effect.cap != null ? Math.min(card.effect.cap, card.cost) : card.cost;
+        const sample = Math.min(3, cap);
+        return [['ECHO SCALING', `${spellPayoffText(card, sample) || '—'} (at ${sample} echo${sample === 1 ? '' : 'es'})`]];
+      })()
       : []),
   ];
   return `<aside class="codex-detail" aria-label="Card dossier">
@@ -296,10 +334,10 @@ function mechanicsNote() {
     <p>When a creature dies — struck down, or <b>Executed</b> by its own side for
     1 toll — it leaves an <b>echo</b> of its element
     ${ELEMENT_KEYS.map((key) => elementGlyph(key)).join('')}. The next card you
-    play of that element may spend echoes: <b>−1 toll</b> each, <b>+1 attack</b>
-    each for creatures (max +4), or scaled spell power. Spend few with
-    <b>−/+</b>, bank them all with <b>B</b> — the dead are patient, but Madame
-    Probate's foreseen ghost is not.</p>
+    play of that element may spend echoes (up to its base toll): <b>−1 toll</b>
+    each, <b>+1 attack</b> each for creatures (max +4), or scaled spell power.
+    Spend few with <b>−/+</b>, bank them all with <b>B</b> — the dead are patient,
+    but Madame Probate's foreseen ghost is not.</p>
   </div>`;
 }
 
@@ -338,7 +376,7 @@ export function codexHtml() {
       <div class="codex-body">
         <div class="codex-grid-wrap">
           <div class="codex-count">${cards.length} of ${CARD_POOL.length} entries shown ·
-            arrow keys browse · Enter opens the dossier</div>
+            arrow keys browse · / search · −/+ echo simulator</div>
           <div class="codex-grid" role="listbox" aria-label="Cards">
             ${cards.map((card) => cardTile(card, current?.id === card.id)).join('')
               || '<p class="codex-empty-note">The ledger page is blank under those seals.</p>'}
@@ -412,7 +450,10 @@ export function wireCodex(onClose) {
 
   root.querySelectorAll('[data-codex-echo]').forEach((button) => {
     button.addEventListener('click', () => {
-      view.echoSpend = Math.max(0, Math.min(6, view.echoSpend + Number(button.dataset.codexEcho)));
+      const card = selectedCard(filteredCards());
+      const maxSpend = maxSimEchoes(card);
+      const cur = Math.max(0, Math.min(view.echoSpend, maxSpend));
+      view.echoSpend = Math.max(0, Math.min(maxSpend, cur + Number(button.dataset.codexEcho)));
       sfx.echo();
       rerenderCodex();
     });
@@ -439,6 +480,22 @@ export function codexKeydown(event) {
     event.preventDefault();
     document.getElementById('codex-search')?.focus();
     return true;
+  }
+  if (key === '+' || key === '=' || key === ']' || key === '-' || key === '_' || key === '[') {
+    const card = selectedCard(filteredCards());
+    if (!card) return false;
+    const maxSpend = maxSimEchoes(card);
+    const cur = Math.max(0, Math.min(view.echoSpend, maxSpend));
+    const delta = (key === '+' || key === '=' || key === ']') ? 1 : -1;
+    const nextSpend = Math.max(0, Math.min(maxSpend, cur + delta));
+    if (nextSpend !== cur) {
+      event.preventDefault();
+      view.echoSpend = nextSpend;
+      sfx.echo();
+      rerenderCodex();
+      return true;
+    }
+    return false;
   }
   const cards = filteredCards();
   if (cards.length === 0) return false;

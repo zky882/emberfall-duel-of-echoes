@@ -125,19 +125,19 @@ html, body {
 .deck-count { color: #cdb489; font-size: 12px; margin-left: auto; white-space: nowrap; }
 
 .echo-row { display: flex; align-items: center; gap: 7px; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(200, 155, 79, 0.22); }
-.echo-label { font-size: 11.5px; letter-spacing: 0.12em; color: #c4ae8c; line-height: 1.18; }
-.echo-label small { letter-spacing: 0.01em; font-size: 11.5px; font-weight: bold; color: #f3d494; }
-.echo-orbs { display: flex; gap: 5px; align-items: center; min-height: 28px; flex-wrap: wrap; }
+.echo-label { flex: none; white-space: nowrap; font-size: 11px; letter-spacing: 0.1em; color: #c4ae8c; line-height: 1.18; }
+.echo-label small { letter-spacing: 0; font-size: 10.5px; font-weight: bold; color: #f3d494; }
+.echo-orbs { display: flex; gap: 4px; align-items: center; min-height: 26px; flex-wrap: wrap; }
 .echo-token {
   position: relative; display: inline-flex; align-items: center; gap: 2px;
-  padding: 3px 6px; border-radius: 999px;
+  padding: 2px 5px; border-radius: 999px;
   background: linear-gradient(180deg, #3a291b, #23170e);
   border: 1.5px solid #c89b4f;
   box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55), 0 0 10px rgba(232, 168, 46, 0.35);
   animation: echo-pulse 1.8s ease-in-out infinite;
 }
-.echo-token .glyph { width: 18px; height: 18px; display: block; }
-.echo-token b { font-size: 12px; color: #fff0c4; }
+.echo-token .glyph { width: 16px; height: 16px; display: block; }
+.echo-token b { font-size: 11px; color: #fff0c4; }
 @keyframes echo-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 .echo-none { font-size: 12px; font-style: italic; color: #8c7a62; }
 
@@ -192,7 +192,11 @@ html, body {
   border-bottom: 1px solid rgba(200, 155, 79, 0.28);
   flex: none;
 }
-.log-lines { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.log-lines {
+  flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
+}
 .log-lines div { font-size: 12.5px; line-height: 1.38; color: #cfc0a8; padding: 2px 0; border-bottom: 1px dotted rgba(200, 155, 79, 0.12); }
 .log-lines div:last-child { color: #fae6c3; border-bottom: none; }
 
@@ -316,7 +320,8 @@ html, body {
   border: 1px solid rgba(200, 155, 79, 0.5); border-radius: 6px;
   padding: 3px 8px; cursor: pointer; white-space: nowrap;
 }
-.tool-btn:hover { background: #3b2a1d; border-color: #f3d494; }
+.tool-btn:hover:not(:disabled) { background: #3b2a1d; border-color: #f3d494; }
+.tool-btn:disabled { opacity: 0.45; cursor: default; }
 
 /* Hand zone & right action stack (Execute + End Turn) */
 #hand-zone { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -394,12 +399,14 @@ html, body {
 .bank-toggle.banking { background: #8f1b14; border-color: #f3d494; }
 .bank-toggle:disabled { opacity: 0.45; cursor: default; }
 .echo-step { padding: 4px 9px; font-size: 14px; line-height: 1; }
-/* Screenshot poses: fold the log rail away, push the field wider. */
-body.shot-mode #table { grid-template-columns: 212px 1fr; }
-body.shot-mode #log { display: none; }
-body.shot-mode #rail { justify-content: space-between; }
+/* Screenshot poses: keep rail compact and balanced without empty voids. */
+body.shot-mode #table { grid-template-columns: 234px 1fr; }
+body.shot-mode #log { padding: 6px 9px; }
+body.shot-mode .log-lines div { font-size: 11.5px; line-height: 1.3; padding: 1.5px 0; }
 body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.42); backdrop-filter: none; }
-body.shot-mode .settlement-deed { transform: translateX(215px) scale(0.94); }
+body.shot-mode .settlement-deed { transform: translateX(175px) scale(0.95); }
+body.shot-mode .has-cover-callout #echo-payoff,
+body.shot-mode .has-cover-callout #hint { visibility: hidden; }
 @keyframes payoff-pop { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
 /* Floating combat numbers, bursts, flying echo tokens, banners */
@@ -495,6 +502,25 @@ body.shot-mode .settlement-deed { transform: translateX(215px) scale(0.94); }
 }
 .snap-banner-main { font-size: 24px; font-weight: bold; letter-spacing: 0.16em; color: #fff2cc; white-space: nowrap; }
 .snap-banner-sub { margin-top: 2px; font-size: 12px; letter-spacing: 0.07em; color: #ffd9a8; white-space: nowrap; }
+.snap-banner.cover-callout {
+  left: 59.8%; top: 511px;
+  padding: 8px 24px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(146, 28, 18, 0.97), rgba(82, 14, 9, 0.98));
+  border: 2.5px solid #ffd978;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 24px rgba(232, 168, 46, 0.62);
+}
+.snap-banner.cover-callout::after {
+  content: '';
+  position: absolute; left: 50%; bottom: -10px;
+  transform: translateX(-50%);
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 10px solid #ffd978;
+}
+.snap-banner.cover-callout .snap-banner-main {
+  font-size: 21px; letter-spacing: 0.09em; color: #fff6dc;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

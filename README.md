@@ -9,9 +9,10 @@ You are **The Executor**; across three probate lots sits **Madame Probate**, and
 
 ## Core hooks
 
-- **The dead pay forward.** When a creature falls it leaves an echo of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Matching-element cards cost 1 less toll and gain +1 attack (max +4) or scaled spell power per echo spent. Spend **exactly as many as you choose** (`−`/`+`, mouse wheel, or the payoff-bar steppers) and bank the rest (`B` banks all) for a bigger chain later.
+- **The dead pay forward.** When a creature falls it leaves an echo of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Matching-element cards may spend echoes (up to their base toll) to cost 1 less toll and gain +1 attack (max +4) or scaled spell power per echo spent. Spend **exactly as many as you choose** (`−`/`+`, mouse wheel, or the payoff-bar steppers) and bank the rest (`B` banks all) for a bigger chain later.
 - **Execute (`X`, 1 toll, once per turn).** Sacrifice one of your own creatures for **+1 bonus echo** (2 total, or 3 from a **Haunt**) — but never one that arrived this round.
-- **Hard foreseen prophecy on the board.** Madame Probate's opening move appears as a blue-ink **FORESEEN** ghost pinned to its lot (or a target stamp on spells) — she cannot dodge to another lot. Station a counter across from it, or remove her spell's target and her prophecy **breaks**: she loses **1 toll** next turn.
+- **Hard foreseen prophecy on the board.** Madame Probate's opening move appears as a blue-ink **FORESEEN** ghost pinned to its lot (for creatures) or stamped on its target (for spells) — she cannot dodge. Station a counter across from a foreseen creature, or remove a foreseen spell's target (even by Execute) and her prophecy **breaks**: she loses **1 toll** next turn.
+- **Estate Codex (`C`).** Browsable 26-card collection ledger with element/kind/rarity/owner filters, live search (`/`), deck-copy dossiers, an interactive echo-spend simulator (`−`/`+`), and persistent lifetime duel records.
 - **Asymmetric 26-card pool.** Both duelists bring 32-card decks; Madame Probate runs three exclusives (**Contested Will**, **Codicil**, **Probate Fee**) that punish careless executes and contest your echoes.
 - **Elements feed.** Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 combat damage).
 
@@ -23,7 +24,7 @@ Zero build step, zero external assets, zero network requests inside `game/`.
 node serve.ts        # then open http://localhost:8080
 ```
 
-Controls: click a glowing card then a lot or target, `−`/`+` or mouse wheel to choose echoes spent, `Right-click`/`B` to bank all echoes, `X` to Execute an ally, `1`–`8` select, `←`/`→` aim, `Enter` confirm, `E` end turn, `?` rules, `M` mute, `R` rematch. The stage scales to fit any window.
+Controls: click a glowing card then a lot or target, `−`/`+` or mouse wheel to choose echoes spent, `Right-click`/`B` to bank all echoes, `X` to Execute an ally, `1`–`8` select, `←`/`→` aim, `Enter` confirm, `E` end turn, `?` rules, `C` Estate Codex (title/settlement), `M` mute, `R` rematch. The stage scales to fit any window.
 
 ## Balance simulator
 
@@ -34,9 +35,9 @@ node game/tools/sim.js 3000
 ```
 
 Measured AI-vs-AI baseline (3000 games per difficulty; the P1 stand-in never deliberately counters foreseen ghosts, banks, or partial-spends, so a human Executor does better):
-- **Gentle** (20 life): 56.6% P1 win, avg 9.14 rounds
-- **Standard** (26 life): 41.4% P1 win, avg 10.27 rounds, 77.7% games with Echo Chains
-- **Ruthless** (29 life): 34.4% P1 win, avg 10.72 rounds
+- **Gentle** (20 life): 56.3% P1 win, avg 9.14 rounds
+- **Standard** (26 life): 41.5% P1 win, avg 10.30 rounds, 78.0% games with Echo Chains
+- **Ruthless** (29 life): 34.0% P1 win, avg 10.69 rounds
 
 ## Layout
 
@@ -46,14 +47,15 @@ Measured AI-vs-AI baseline (3000 games per difficulty; the P1 stand-in never del
 - `game/src/ai.js` — Madame Probate heuristics, hard prophecy fulfillment, Execute AI
 - `game/src/art.js` — 26 distinct inline SVG card illustrations, portraits, card back, wax seal
 - `game/src/render.js` — ledger table, on-board foreseen ghost card, title, rules, settlement deed
+- `game/src/codex.js` — Estate Codex collection ledger, filters, card dossier, echo simulator, lifetime records
 - `game/src/effects.js` — paper ash motes, flying echo tokens, FLIP card glide, bursts, banners
 - `game/src/audio.js` — WebAudio synthesis
 - `game/src/main.js` — input, turn pacing, animation playback
 - `game/src/shots.js` — reproducible screenshot poses replayed from real seed-586 turns
 - `game/tools/sim.js` — headless balance simulator
-- `game/styles/` — walnut desk, ledger cards, and settlement deed styling
+- `game/styles/` — walnut desk, ledger cards, Estate Codex, and settlement deed styling
 - `main.ts` — packages `game/`, `screenshots/`, and `dossier.json` via `vendor/makefun-game.ts`
-- `screenshots/` — four 1280×800 renders from real game states
+- `screenshots/` — four 1280×800 renders from real game states (cover duel, title ledger, victory and defeat settlements)
 
 ## License
 

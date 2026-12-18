@@ -170,12 +170,12 @@
 .deed-v { font-size: 27px; font-weight: bold; color: #7a1810; white-space: nowrap; }
 .deed-loss .deed-v { color: #2b2824; }
 
-.seal-row { display: flex; gap: 7px; margin-top: 18px; flex-wrap: nowrap; justify-content: center; }
+.seal-row { display: flex; gap: 6px; margin-top: 16px; flex-wrap: nowrap; justify-content: center; }
 .seal {
-  font-size: 13.5px; font-weight: bold; letter-spacing: 0.08em; color: #fff6e0;
+  font-size: 12.2px; font-weight: bold; letter-spacing: 0.06em; color: #fff6e0;
   background: linear-gradient(180deg, #9e1b14, #6e110c);
   border: 1.5px solid #d9a857;
-  border-radius: 5px; padding: 6px 11px; white-space: nowrap;
+  border-radius: 5px; padding: 5px 9px; white-space: nowrap;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
 }
 .deed-loss .seal { background: #4a443e; border-color: #9e9588; }

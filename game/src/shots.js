@@ -8,9 +8,19 @@ import { foreseeIntent, takeAiTurn } from './ai.js';
 const REPLAY_SEED = 586;
 
 // Replay a real Standard duel up to the start of targetRound (player turn) or end of duel.
-function replayDuel(seed, stopRound = null) {
+// Optionally collects every card id witnessed on board, in player hand, in intent, or via events.
+function replayDuel(seed, stopRound = null, seenSet = null) {
   const state = newGame(seed, 'standard');
   state.intent = foreseeIntent(state);
+  const track = () => {
+    if (!seenSet) return;
+    for (const id of state.heroes.player.hand) seenSet.add(id);
+    for (const side of ['player', 'probate']) {
+      for (const c of state.lanes[side]) if (c?.id) seenSet.add(c.id);
+    }
+    if (state.intent?.cardId) seenSet.add(state.intent.cardId);
+  };
+  track();
   let safety = 0;
   while (!state.winner && safety++ < 60) {
     if (stopRound !== null && state.turn === 'player' && state.round === stopRound) {
@@ -18,9 +28,13 @@ function replayDuel(seed, stopRound = null) {
     }
     const events = [];
     takeAiTurn(state, state.turn, events);
+    if (seenSet) {
+      for (const ev of events) if (ev?.cardId) seenSet.add(ev.cardId);
+    }
     if (!state.winner && state.turn === 'player') {
       state.intent = foreseeIntent(state);
     }
+    track();
   }
   return state;
 }
@@ -65,6 +79,55 @@ export function replayShot(shot, seed = REPLAY_SEED) {
     };
   }
 
+  if (shot === 'codex') {
+    // Replay four real Standard duels from deterministic offsets of duelSeed
+    // to populate an authentic lifetime ledger (wins, losses, chains, broken prophecies).
+    const seen = new Set();
+    let duels = 0;
+    let wins = 0;
+    let losses = 0;
+    let bestChain = 0;
+    let propheciesBroken = 0;
+    let executed = 0;
+    let echoesKindled = 0;
+    let fastestWin = null;
+    let lastState = null;
+    for (const offset of [0, 1, 19, 24]) {
+      const s = replayDuel(duelSeed + offset, null, seen);
+      lastState = s;
+      duels += 1;
+      if (s.winner === 'player') {
+        wins += 1;
+        if (fastestWin === null || s.round < fastestWin) fastestWin = s.round;
+      } else {
+        losses += 1;
+      }
+      bestChain = Math.max(bestChain, s.stats.player.biggestChain);
+      propheciesBroken += s.stats.player.propheciesBroken;
+      executed += s.stats.player.executed;
+      echoesKindled += s.stats.player.echoesKindled;
+    }
+    return {
+      state: lastState,
+      screen: 'codex',
+      ui: {},
+      codexPreview: {
+        record: {
+          seen: [...seen],
+          duels,
+          wins,
+          losses,
+          bestChain,
+          propheciesBroken,
+          executed,
+          echoesKindled,
+          fastestWin,
+        },
+        opts: { selectedId: 'obsidian-colossus', echoSpend: 3, sealUnseen: false },
+      },
+    };
+  }
+
   if (shot === 'win') {
     const state = replayDuel(duelSeed, null);
     return { state, screen: 'end', ui: { busy: true } };
@@ -95,6 +158,16 @@ export function replayShot(shot, seed = REPLAY_SEED) {
       laneTargets: emptyLanes(state, 'player'),
       targets: null,
       busy: false,
+      echoSnapshot: {
+        element: 'stone',
+        arcPath: 'M 156 764 Q 222 512 478 511',
+        tokens: [
+          { x: 242, y: 558, scale: 0.9 },
+          { x: 356, y: 522, scale: 0.98 },
+        ],
+        banner: '3 STONE ECHOES → COST 8→5 · 12 ATK',
+        bannerClass: 'cover-callout',
+      },
     },
     hint: `Choose Lot II for ${card.name} — 3 Stone echoes drop its cost from 8 to 5 and boost it to 12 ATK.`,
   };

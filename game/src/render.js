@@ -127,23 +127,34 @@ export function intentPanel(state) {
   const element = ELEMENTS[intent.element];
   const where = intent.lane != null
     ? ` · <b>${LOT_LABELS[intent.lane]}</b>`
-    : intent.target && intent.target.lane !== 'hero'
-      ? ` · targets <b>${LOT_LABELS[intent.target.lane]}</b>`
+    : intent.target
+      ? intent.target.lane === 'hero'
+        ? ` · targets <b>${intent.target.side === 'player' ? 'YOU' : 'HERSELF'}</b>`
+        : ` · targets <b>${LOT_LABELS[intent.target.lane]}</b>`
       : '';
   const shownCost = intent.effectiveCost ?? intent.cost;
   const costText = shownCost < intent.cost ? `<s>${intent.cost}</s> <b>${shownCost}</b>` : `<b>${shownCost}</b>`;
+  const note = intent.kind === 'creature'
+    ? `Pinned to ${LOT_LABELS[intent.lane]} — she cannot dodge. Station a counter across from it.`
+    : intent.target && intent.target.lane !== 'hero'
+      ? `Pinned to ${LOT_LABELS[intent.target.lane]} — remove that target (even by Execute) to break it (−1 toll).`
+      : intent.target?.lane === 'hero'
+        ? 'Aimed straight at your balance — brace your life.'
+        : CARD_BY_ID[intent.cardId]?.target === 'allEnemies'
+          ? 'Hits every ally — clear your board to break it (−1 toll).'
+          : 'Unconditional spell — plan around her turn.';
   return `<section id="intent" class="notary-slip active-prophecy">
     <div class="intent-ghost el-${intent.element}">${elementGlyph(intent.element)}<div class="intent-cost">${shownCost}</div><div class="intent-next">NEXT</div></div>
     <div>
       <h3>FORESEEN — HER NEXT PLAY</h3>
       <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost ${costText}${where}.<br>
-      <span class="prophecy-note">Pinned exactly there — station a counter across from it, or remove her target to break it (−1 toll).</span></p>
+      <span class="prophecy-note">${note}</span></p>
     </div>
   </section>`;
 }
 
 export function logPanel(state) {
-  const lines = state.log.slice(-8).map((line) => `<div>${line}</div>`).join('');
+  const lines = state.log.slice(-6).map((line) => `<div>${line}</div>`).join('');
   return `<section id="log"><div class="log-head">LEDGER ENTRIES</div><div class="log-lines">${lines}</div></section>`;
 }
 
@@ -204,7 +215,7 @@ export function lanesRow(state, side, ui) {
   return `<div class="lanes" id="lanes-${side}">${slots}</div>`;
 }
 
-export function midline(state) {
+export function midline(state, ui = {}) {
   const ring = ELEMENT_KEYS.map((key) =>
     `${elementGlyph(key)}<span class="feeds-arrow">▸</span>`).join('').replace(/<span class="feeds-arrow">▸<\/span>$/, '');
   const muted = isMuted();
@@ -213,7 +224,7 @@ export function midline(state) {
     <div id="element-ring" title="Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 damage)">${ring}<span>&nbsp;+1 vs next</span></div>
     <div id="round-banner">— ROUND ${state.round} —</div>
     <div class="mid-tools">
-      <button class="tool-btn" id="ingame-howto" title="Rules (?)" aria-label="How to play">? RULES</button>
+      <button class="tool-btn" id="ingame-howto" ${ui.busy ? 'disabled' : ''} title="Rules (?)" aria-label="How to play">? RULES</button>
       <button class="tool-btn" id="mute-toggle" title="Toggle sound (M)" aria-label="Toggle sound">${muted ? '✕ MUTED' : '♪ SOUND'}</button>
     </div>
     <div class="rule"></div>
@@ -274,28 +285,31 @@ export function echoPayoff(state, ui) {
     ${controls}</div>`;
 }
 
-// Optional frozen mid-animation overlay for ?shot=echo (reuses the live echo-fly tokens and banner).
+// Optional frozen mid-animation overlay for screenshot poses (reuses live echo-fly tokens & banner).
 function echoSnapshotOverlay(snap) {
   if (!snap) return '';
   const el = ELEMENTS[snap.element];
-  const tokens = snap.tokens.map((t) =>
+  const tokens = (snap.tokens ?? []).map((t) =>
     `<div class="snap-flying-token" style="left:${t.x}px;top:${t.y}px;transform:translate(-50%,-50%) scale(${t.scale})">${elementGlyph(snap.element)}</div>`,
   ).join('');
-  return `<div class="snap-overlay" aria-hidden="true">
-    <svg class="snap-arc" viewBox="0 0 1280 800">
-      <defs>
-        <marker id="snap-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M0 1 L9 5 L0 9 Z" fill="${el.bright}"/>
-        </marker>
-      </defs>
-      <path d="${snap.arcPath}" fill="none" stroke="${el.bright}" stroke-width="4" stroke-dasharray="10 7" opacity="0.92" marker-end="url(#snap-arrow)"/>
-    </svg>
-    ${tokens}
-    <div class="snap-banner">
-      <div class="snap-banner-main">${snap.banner}</div>
-      <div class="snap-banner-sub">${snap.sub}</div>
-    </div>
-  </div>`;
+  const arc = snap.arcPath
+    ? `<svg class="snap-arc" viewBox="0 0 1280 800">
+        <defs>
+          <marker id="snap-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 1 L9 5 L0 9 Z" fill="${el.bright}"/>
+          </marker>
+        </defs>
+        <path d="${snap.arcPath}" fill="none" stroke="${el.bright}" stroke-width="4" stroke-dasharray="10 7" opacity="0.92" marker-end="url(#snap-arrow)"/>
+      </svg>`
+    : '';
+  const bannerCls = snap.bannerClass ? `snap-banner ${snap.bannerClass}` : 'snap-banner';
+  const banner = snap.banner
+    ? `<div class="${bannerCls}">
+        <div class="snap-banner-main">${snap.banner}</div>
+        ${snap.sub ? `<div class="snap-banner-sub">${snap.sub}</div>` : ''}
+      </div>`
+    : '';
+  return `<div class="snap-overlay" aria-hidden="true">${arc}${tokens}${banner}</div>`;
 }
 
 export function tableHtml(state, ui) {
@@ -312,9 +326,9 @@ export function tableHtml(state, ui) {
   <div id="field">
     ${foeHand(state)}
     ${lanesRow(state, 'probate', ui)}
-    ${midline(state)}
+    ${midline(state, ui)}
     ${lanesRow(state, 'player', ui)}
-    <div id="hand-zone">
+    <div id="hand-zone"${ui.echoSnapshot?.bannerClass === 'cover-callout' ? ' class="has-cover-callout"' : ''}>
       ${echoPayoff(state, ui)}<div id="hint">${ui.hint ?? ''}</div>
       ${handFan(state, ui)}
       <div id="action-stack">
@@ -371,9 +385,9 @@ export function howtoHtml(difficulty = 'standard') {
       <h2>LEDGER RULES</h2>
       <div class="howto-grid">
         <div><h3>THE DUEL</h3><p>Your <b>${HERO_LIFE} life</b> against Madame Probate's <b>${probateLife} life</b> (${DIFFICULTIES[difficulty]?.label ?? 'Standard'}) across <b>three lots</b>. Settle her balance to 0 first.</p></div>
-        <div><h3>ECHOES — PAID FORWARD</h3><p>When a creature dies it leaves an <b>echo</b> ${g('flame')}${g('wave')}${g('leaf')}${g('stone')}. Matching-element cards cost <b>−1 toll</b> and gain <b>+1 attack</b> (max +4) or spell power per echo. Choose how many to spend with <b>−/+</b> or the wheel; <b>B</b> banks them all.</p></div>
+        <div><h3>ECHOES — PAID FORWARD</h3><p>When a creature dies it leaves an <b>echo</b> ${g('flame')}${g('wave')}${g('leaf')}${g('stone')}. Matching-element cards may spend echoes (up to their base toll): <b>−1 toll</b> and <b>+1 attack</b> (max +4) or spell power per echo. Choose how many to spend with <b>−/+</b> or the wheel; <b>B</b> banks them all.</p></div>
         <div><h3>EXECUTE (1 TOLL)</h3><p>Once per turn, press <b>EXECUTE [X]</b> to sacrifice one of your creatures for <b>+1 bonus echo</b> (2 total, or 3 from a <b>Haunt</b>). A creature cannot be Executed the round it arrives.</p></div>
-        <div><h3>FORESEEN PROPHECY</h3><p>Madame Probate's next card appears as a <b>ghost on the board</b>, pinned to its lot or target — she cannot dodge. <b>Station a counter</b> across from the ghost, or <b>remove her spell's target</b> and her prophecy <b>breaks</b>: she loses <b>1 toll</b> next turn.</p></div>
+        <div><h3>FORESEEN PROPHECY</h3><p>Madame Probate's opening move appears as a <b>ghost on the board</b>, pinned to its lot or target — she cannot dodge. <b>Station a counter</b> across from a creature ghost; <b>remove a spell's target</b> (even by Execute) to <b>break her prophecy</b> and cost her <b>1 toll</b> next turn.</p></div>
         <div><h3>STRIKES &amp; KEYWORDS</h3><p>Press <b>END TURN [E]</b> to strike across each lot. Open lots hit the enemy hero unless a <b>GUARD</b> intercepts. New creatures rest unless <b>SWIFT</b>. <b>HAUNT ×2</b> leaves two echoes.</p></div>
         <div><h3>ELEMENTS FEED</h3><p>${g('flame')} Flame burns ${g('leaf')} Leaf, Leaf drinks ${g('wave')} Wave, Wave wears ${g('stone')} Stone, Stone smothers Flame — dealing <b>+1 damage</b> in combat.</p></div>
       </div>
@@ -428,7 +442,7 @@ export function endHtml(state) {
         <button class="big-button secondary" id="codex-button">CODEX</button>
         <button class="big-button secondary" id="title-button">TITLE</button>
       </div>
-      <div class="deed-foot">press <b>R</b> for a rematch</div>
+      <div class="deed-foot">press <b>R</b> for a rematch &nbsp;·&nbsp; <b>C</b> for codex</div>
     </div>
   </div>`;
 }
