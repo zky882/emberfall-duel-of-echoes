@@ -398,7 +398,7 @@ export function titleHtml(difficulty = 'standard') {
   }).join('');
   return `<div class="screen title-screen" id="title-screen">${muteCorner(true)}
     <div class="title-ledger-frame">
-      <div class="title-kicker">PROBATE COURT · 26-CARD ESTATE · THREE-LOT DUEL</div>
+      <div class="title-kicker">PROBATE COURT · FOUR-ELEMENT ECHO ENGINE · THREE-LOT DUEL</div>
       <h1 class="game-logo">THE DEAD PAY FORWARD</h1>
       <div class="hook-strip" aria-label="Core rule">
         <div class="hook-step"><span class="hook-num">I</span><b>FALL OR EXECUTE</b><small>a creature dies</small></div>
@@ -409,7 +409,7 @@ export function titleHtml(difficulty = 'standard') {
       </div>
       <div class="title-fan">${fan}</div>
       <div class="difficulty-row" role="group" aria-label="difficulty">
-        <span class="difficulty-label">MADAME PROBATE</span>
+        <span class="difficulty-label">3 DIFFICULTIES</span>
         ${Object.entries(DIFFICULTIES)
           .map(([key, d]) => `<button class="difficulty-button ${difficulty === key ? 'chosen' : ''}" data-difficulty="${key}" title="Madame Probate starts at ${d.probateLife} life" aria-pressed="${difficulty === key}">${key.toUpperCase()} · <span class="diff-hp">♥ ${d.probateLife}</span></button>`).join('')}
       </div>

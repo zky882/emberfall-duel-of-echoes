@@ -31,8 +31,8 @@
   display: flex; flex-direction: column; align-items: center;
 }
 .title-kicker {
-  font-size: 13px; letter-spacing: 0.42em; text-indent: 0.42em;
-  color: #c89b4f; margin-bottom: 6px;
+  font-size: 14px; letter-spacing: 0.28em; text-indent: 0.28em; font-weight: bold;
+  color: #d9b96f; margin-bottom: 6px; white-space: nowrap;
 }
 .game-logo {
   font-size: 66px; font-weight: bold; letter-spacing: 0.08em; text-indent: 0.08em;
@@ -65,9 +65,9 @@
 
 .title-fan { display: flex; justify-content: center; margin-top: 14px; height: 234px; }
 .title-fan .card { backface-visibility: hidden; -webkit-backface-visibility: hidden; outline: 1px solid transparent; }
-.title-fan .card { width: 160px; height: 220px; --art-h: 78px; margin: 0 -4px; transform-origin: 50% 125%; cursor: default; }
+.title-fan .card { width: 160px; height: 220px; --art-h: 70px; margin: 0 -4px; transform-origin: 50% 125%; cursor: default; }
 
-.difficulty-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; position: relative; z-index: 5; }
+.difficulty-row { display: flex; align-items: center; gap: 10px; margin-top: 16px; position: relative; z-index: 5; }
 .difficulty-label { font-size: 12px; letter-spacing: 0.22em; color: #c4ae8c; }
 .difficulty-button {
   font-family: inherit; cursor: pointer; font-size: 13.5px; letter-spacing: 0.09em;
@@ -113,7 +113,7 @@
   border-color: #b89154; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
   font-size: 18px; padding: 13px 30px 12px; color: #f0dec0;
 }
-.title-legend { margin-top: 11px; font-size: 12.5px; color: rgba(191, 169, 136, 0.85); letter-spacing: 0.05em; }
+.title-legend { margin-top: 11px; font-size: 13px; color: #cfe4ff; letter-spacing: 0.04em; background: rgba(20, 40, 70, 0.55); border: 1px solid #4a7db5; border-radius: 999px; padding: 4px 16px; }
 .title-legend .legend-star { font-size: 13px; }
 
 /* How to play modal */

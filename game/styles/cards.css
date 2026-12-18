@@ -109,7 +109,7 @@
 /* Spell foot: quiet divider + element glyph (type line already says SPELL) */
 .spell-foot { align-items: center; gap: 6px; height: 32px; padding: 0 4px; }
 .spell-foot .glyph { width: 13px; height: 13px; flex: none; display: block; opacity: 0.75; }
-.spell-foot-rule { flex: 1; border-top: 1.5px dotted rgba(99, 62, 16, 0.5); }
+.spell-foot-rule { flex: 1; border-top: 1.5px solid rgba(99, 62, 16, 0.28); }
 
 /* Board lane cards */
 .lane-slot .card { width: 144px; height: 182px; cursor: default; --art-h: 50px; }
