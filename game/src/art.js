@@ -1,4 +1,4 @@
-// art.js — every picture in EMBERFALL is drawn here as inline SVG: element
+// art.js — every picture in THE DEAD PAY FORWARD is drawn here as inline SVG: element
 // glyphs (colour + shape), creature silhouettes, spell emblems, hero
 // portraits and the card back. No image files, no network, all original.
 
@@ -38,6 +38,7 @@ const SILHOUETTES = {
   wave: 'M22 118 q10-62 62-84 q44-18 76 8 q24 20 12 44 q-10 20-36 18 q-22-2-24-24 q-2-18 16-24 q-26-14-52 2 q-30 18-36 60 Z',
   sprout: 'M100 140 q0-44 0-74 M100 84 q-36 4-52-30 q38-8 52 30 Z M100 66 q36 4 52-30 q-38-8-52 30 Z',
   crack: 'M100 8 L88 48 L118 70 L92 104 L108 142 L84 108 L56 122 L78 84 L48 62 L80 44 Z',
+  will: 'M58 14 h84 q10 0 10 10 v104 q0 10-10 10 h-84 q-10 0-10-10 v-104 q0-10 10-10 Z M66 44 h68 M66 66 h68 M66 88 h44 M118 104 l10 10 l20-22 l8 8 l-28 30 l-18-18 Z',
   runes: 'M40 118 L52 44 h34 l10 74 Z M104 118 L116 30 h34 l10 88 Z M72 118 L82 66 h28 l8 52 Z',
 };
 
@@ -98,7 +99,7 @@ export function artDefs() {
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${gradients}</defs></svg>`;
 }
 
-// The two duelists' portraits: the Ember Warden (you) and the Ashen Oracle.
+// The two duelists' portraits: the The Executor (you) and the Madame Probate.
 export function heroPortrait(side) {
   if (side === 'player') {
     return `<svg class="portrait-svg" viewBox="0 0 100 100" aria-hidden="true">
@@ -124,7 +125,7 @@ export function heroPortrait(side) {
 // The card back: four element glyphs ringed around a single ember.
 export function cardBack() {
   return `<svg class="card-back-svg" viewBox="0 0 100 140" aria-hidden="true">
-    <rect x="3" y="3" width="94" height="134" rx="9" fill="#241126"/>
+    <rect x="3" y="3" width="94" height="134" rx="9" fill="#0e2e27"/>
     <rect x="9" y="9" width="82" height="122" rx="7" fill="none" stroke="#c9973f" stroke-width="2"/>
     <circle cx="50" cy="70" r="27" fill="none" stroke="#c9973f" stroke-width="1.6" opacity="0.7"/>
     <path d="M50 52 l13 24 h-26 Z" fill="#ff8a3c"/>

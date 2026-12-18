@@ -1,10 +1,10 @@
-/* base.css — the ember-lit table: layout, hero panels, lanes, log, intent. */
+/* base.css — the ledger-green table: layout, hero panels, lanes, log, intent. */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
   height: 100%;
-  background: #12081a;
+  background: #081a16;
   font-family: Georgia, 'Noto Serif CJK SC', 'Times New Roman', serif;
   color: #f3e5cf;
   overflow: hidden;
@@ -22,9 +22,9 @@ html, body {
   flex: none;
   transform-origin: center center;
   background:
-    radial-gradient(900px 480px at 50% 108%, rgba(255, 106, 26, 0.34), transparent 62%),
-    radial-gradient(760px 420px at 50% -12%, rgba(38, 92, 168, 0.30), transparent 60%),
-    radial-gradient(1200px 800px at 50% 50%, #2b1436 0%, #1c0d28 55%, #12081a 100%);
+    radial-gradient(900px 480px at 50% 108%, rgba(255, 170, 60, 0.26), transparent 62%),
+    radial-gradient(760px 420px at 50% -12%, rgba(46, 160, 140, 0.32), transparent 60%),
+    radial-gradient(1200px 800px at 50% 50%, #14453a 0%, #0d2f28 55%, #081a16 100%);
   box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.75);
   overflow: hidden;
 }
@@ -69,7 +69,7 @@ html, body {
   border: 1px solid rgba(201, 151, 63, 0.55);
   border-radius: 14px;
   padding: 10px 12px;
-  background: linear-gradient(165deg, rgba(52, 28, 66, 0.92), rgba(26, 13, 38, 0.94));
+  background: linear-gradient(165deg, rgba(18, 62, 52, 0.94), rgba(9, 34, 29, 0.96));
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 217, 168, 0.18);
 }
 .hero-panel.active-turn { border-color: #ffb52e; box-shadow: 0 0 0 1px #ffb52e, 0 0 22px rgba(255, 138, 60, 0.4); }
@@ -93,21 +93,21 @@ html, body {
   border: 2px solid #ffd9a8;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
 }
-.hero-name { font-size: 19px; white-space: nowrap; letter-spacing: 0.04em; color: #ffe9c4; line-height: 1.12; }
-.hero-title { font-size: 12px; font-style: italic; color: #c9a8d8; margin-top: 2px; }
-.hero-stats { display: flex; align-items: center; gap: 12px; margin-top: 9px; font-size: 14px; }
+.hero-name { font-size: 17.5px; white-space: nowrap; letter-spacing: 0.04em; color: #ffe9c4; line-height: 1.12; }
+.hero-title { font-size: 12px; font-style: italic; color: #a8d8c4; margin-top: 2px; }
+.hero-stats { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 14px; }
 .ember-pool { display: flex; align-items: center; gap: 5px; white-space: nowrap; color: #ffd9a8; font-weight: bold; font-size: 16px; }
 .ember-pips { display: flex; gap: 2.5px; }
 .ember-pip {
   width: 7px; height: 12px;
   clip-path: polygon(50% 0, 100% 62%, 78% 100%, 22% 100%, 0 62%);
-  background: #4a2c50;
+  background: #1d4a3e;
 }
 .ember-pip.lit { background: linear-gradient(#ffd9a8, #ff8a3c 60%, #c33d0e); box-shadow: 0 0 6px rgba(255, 138, 60, 0.8); }
-.deck-count { color: #b9a3cc; font-size: 12.5px; margin-left: auto; white-space: nowrap; }
+.deck-count { color: #9fc4b2; font-size: 12.5px; margin-left: auto; white-space: nowrap; }
 
 .echo-row { display: flex; align-items: center; gap: 7px; margin-top: 9px; }
-.echo-label { font-size: 11px; letter-spacing: 0.14em; color: #c9a8d8; }
+.echo-label { font-size: 11px; letter-spacing: 0.14em; color: #a8d8c4; }
 .echo-orbs { display: flex; gap: 5px; align-items: center; min-height: 26px; }
 .echo-orb {
   position: relative; width: 25px; height: 25px;
@@ -123,9 +123,9 @@ html, body {
   border: 1px solid #c9973f;
 }
 @keyframes echo-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.13); } }
-.echo-none { font-size: 12.5px; font-style: italic; color: #8d76a6; }
+.echo-none { font-size: 12.5px; font-style: italic; color: #7fa893; }
 
-/* The Oracle's foreseen play: a ghost card the player can plan against. */
+/* Madame Probate's foreseen play: a ghost card the player can plan against. */
 #intent {
   border: 1px dashed rgba(63, 182, 255, 0.65);
   border-radius: 14px;
@@ -156,12 +156,12 @@ html, body {
   border: 1px solid rgba(201, 151, 63, 0.3);
   border-radius: 14px;
   padding: 9px 12px;
-  background: rgba(16, 7, 24, 0.62);
+  background: rgba(5, 20, 17, 0.66);
   display: flex; flex-direction: column; justify-content: flex-end;
   mask-image: linear-gradient(to bottom, transparent, black 22%);
   -webkit-mask-image: linear-gradient(to bottom, transparent, black 22%);
 }
-#log div { font-size: 13px; line-height: 1.42; color: #d9c6ea; padding: 1.5px 0; }
+#log div { font-size: 13px; line-height: 1.42; color: #cfe8d8; padding: 1.5px 0; }
 #log div:last-child { color: #ffe9c4; }
 
 /* ---------- main column: hands and lanes ---------- */
@@ -179,7 +179,7 @@ html, body {
   border: 1.5px solid rgba(201, 151, 63, 0.34);
   background:
     radial-gradient(120px 90px at 50% 42%, rgba(255, 180, 90, 0.10), transparent 70%),
-    linear-gradient(170deg, rgba(66, 36, 84, 0.55), rgba(30, 15, 44, 0.65));
+    linear-gradient(170deg, rgba(24, 84, 68, 0.55), rgba(10, 40, 34, 0.65));
   box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.5);
   display: grid; place-items: center;
 }
@@ -211,7 +211,7 @@ html, body {
   font-size: 15px; letter-spacing: 0.22em; color: #ffd9a8; white-space: nowrap;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
-#element-ring { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #c9a8d8; white-space: nowrap; }
+#element-ring { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #a8d8c4; white-space: nowrap; }
 #element-ring .glyph { width: 17px; height: 17px; display: block; }
 #element-ring .feeds-arrow { color: #ffb52e; font-size: 13px; }
 
@@ -233,7 +233,7 @@ html, body {
 
 #hint {
   height: 24px; padding: 0 148px 0 118px; text-align: center;
-  font-size: 14.5px; font-style: italic; color: #e0c8f2; line-height: 24px;
+  font-size: 14.5px; font-style: italic; color: #d8f0e0; line-height: 24px;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); white-space: nowrap; overflow: hidden;
 }
 
@@ -277,3 +277,28 @@ html, body {
   78% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -56%) scale(1.02); }
 }
+
+/* Echo payoff readout: what the dead are paying for, in plain numbers. */
+#echo-payoff {
+  margin: 0 auto 2px; width: fit-content; max-width: 92%;
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 18px; border-radius: 999px;
+  background: linear-gradient(180deg, #fff6e3, #f3dfba);
+  border: 2px solid #c9973f; color: #3a2405;
+  font-size: 17px; letter-spacing: 0.02em; white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.5), 0 0 22px rgba(255,181,46,0.45);
+  animation: payoff-pop 0.35s ease;
+}
+#echo-payoff b { color: #9a4a04; }
+#echo-payoff s { opacity: 0.55; }
+#echo-payoff .payoff-glyphs { display: inline-flex; gap: 2px; }
+#echo-payoff .payoff-glyphs .glyph { width: 22px; height: 22px; display: block; }
+@keyframes payoff-pop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.echo-label small { letter-spacing: 0.02em; font-size: 9.5px; color: #ffd9a8; }
+.intent-next {
+  position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%);
+  background: #1463b8; color: #fff; font-size: 10px; font-weight: bold;
+  letter-spacing: 0.14em; padding: 2px 8px; border-radius: 8px; border: 1.5px solid #dff3ff;
+}
+#intent .intent-ghost { width: 54px; height: 72px; }
+#intent p { font-size: 16.5px; }

@@ -1,31 +1,34 @@
-# EMBERFALL — Duel of Echoes
+# THE DEAD PAY FORWARD
 
 [![make.fun bounty](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 [![rank](https://make.fun/badge/best-card-game-20261218-0000/zky882/emberfall-duel-of-echoes/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 [![reward](https://make.fun/badge/best-card-game-20261218-0000/zky882/emberfall-duel-of-echoes/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 
 An original card duel built for the [make.fun "Make the best card game" bounty](https://make.fun/bounty/best-card-game-20261218-0000).
-You are the Ember Warden; across three lanes sits the Ashen Oracle, and it has
-already seen your next move.
+You are the Executor; across three lanes sits Madame Probate, and she has
+already read your will.
 
-## The hook: echoes and foresight
+## The hook: the dead pay forward
 
-- **Fallen creatures kindle echoes.** When one of your creatures dies it leaves
-  an echo of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Echoes discount
-  your next card of that element by 1 each and feed it: creatures enter with
-  +1 attack per echo spent, spells grow stronger. Losing a creature is never
-  only a loss; it is fuel for a comeback.
-- **The Oracle's next play is foreseen.** A ghost card shows its element, cost
-  and kind before it happens, and the Oracle keeps its prophecy. Hold a removal
-  spell, raise a Guard, or race it — you always know what is coming.
+- **The dead pay forward.** When one of your creatures dies it leaves an echo
+  of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Echoes discount your next
+  card of that element by 1 each and feed it: creatures enter with +1 attack
+  per echo spent, spells grow stronger. The table shows the payoff in plain
+  numbers before you commit (`2 FLAME ECHOES → COST 5→3 · ENTERS AT 8 ATK`).
+  Losing a creature is never only a loss; it is an inheritance.
+- **Madame Probate's next play is foreseen.** A ghost card shows its element, cost
+  and kind before it happens, and Madame Probate keeps its prophecy. Hold a removal
+  spell, raise a Guard, or race her — you always know what is coming.
 - **Elements feed on each other.** Flame burns Leaf, Leaf drinks Wave, Wave
   wears Stone, Stone smothers Flame: striking the element you feed on deals
   +1 damage.
 
 Creatures strike the foe across their lane at the end of your turn, or the
 enemy hero if the lane is open — unless a **Guard** stands in the way. New
-creatures rest a turn unless **Swift**. Ember grows by 1 each turn. Reduce the
-Oracle from 24 life to 0 before it does the same to you.
+creatures rest a turn unless **Swift**. Toll grows by 1 each turn. Reduce
+Madame Probate from 24 life to 0 before she settles your account. The
+21-card pool includes a **Last Will** that draws when it dies and **Call the
+Debt**, a spell that hits harder for every echo you spend on it.
 
 ## Play it
 
@@ -48,9 +51,9 @@ against the ghost plays a close, winnable duel of about nine rounds.
 ## Layout
 
 - `game/index.html` — the page shell
-- `game/src/cards.js` — elements, the 19-card pool, deck recipe
+- `game/src/cards.js` — elements, the 21-card pool, deck recipe
 - `game/src/rules.js` — pure game rules (no DOM; the simulator drives these)
-- `game/src/ai.js` — the Oracle's readable heuristics and its foresight
+- `game/src/ai.js` — Madame Probate's readable heuristics and its foresight
 - `game/src/art.js` — every picture as inline SVG
 - `game/src/render.js` — state to table, title and end screens
 - `game/src/effects.js` — embers, floating numbers, bursts, banners

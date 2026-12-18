@@ -1,4 +1,4 @@
-// effects.js — the feel of EMBERFALL: drifting embers behind the table,
+// effects.js — the feel of THE DEAD PAY FORWARD: drifting embers behind the table,
 // floating damage numbers, element bursts where creatures fall, and the
 // turn banners that sweep across the field.
 

@@ -16,7 +16,7 @@ function deckOf(seed, count) {
 }
 
 // Round 6, mid-duel: the Warden is about to feed two flame echoes into a
-// Pyre Phoenix while the Oracle foresees an 8-cost Stone creature.
+// Pyre Phoenix while Madame Probate foresees an 8-cost Stone creature.
 function midDuel(seed) {
   const state = newGame(seed);
   state.round = 6;
@@ -26,7 +26,7 @@ function midDuel(seed) {
   Object.assign(state.heroes.player, {
     life: 17, ember: 6, maxEmber: 7, turnsTaken: 6,
     deck: deckOf(seed + 1, 14),
-    hand: ['pyre-phoenix', 'kindling-bolt', 'wild-growth', 'mist-sprite', 'shatter', 'cinder-imp'],
+    hand: ['pyre-phoenix', 'call-the-debt', 'wild-growth', 'mist-sprite', 'last-will', 'cinder-imp'],
     echoes: { flame: 2, wave: 0, leaf: 1, stone: 0 },
   });
   Object.assign(state.heroes.oracle, {
@@ -53,11 +53,11 @@ function midDuel(seed) {
   };
   state.log = [
     'Granite Ram hits Grove Stag for 4, takes 4 back.',
-    'Granite Ram falls and kindles a stone echo.',
-    'The Oracle plays Thorn Cub (2/3) in lane 2.',
+    'Granite Ram falls — and pays forward a stone echo.',
+    'Madame Probate plays Thorn Cub (2/3) in lane 2.',
     'Frost Revenant strikes you for 4.',
-    'Cinder Imp falls and kindles a flame echo.',
-    'Your turn. Two flame echoes hunger for a vessel.',
+    'Match Imp falls — and pays forward a flame echo.',
+    'Your turn. Two flame echoes are owed to you.',
   ];
   return state;
 }
@@ -87,6 +87,6 @@ export function stagedShot(shot, seed) {
     state: midDuel(seed),
     screen: 'game',
     ui: { selected: 0, laneTargets: [2], targets: null, busy: false },
-    hint: 'Two flame echoes feed the Phoenix: cost 5 → 3, and it enters at 8 attack. Choose its lane.',
+    hint: 'Choose a lane for the Receipt Phoenix — swift, and fed by the dead.',
   };
 }

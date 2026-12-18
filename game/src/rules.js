@@ -1,4 +1,4 @@
-// rules.js — the pure rules of EMBERFALL. No DOM, no timers: the browser UI
+// rules.js — the pure rules of THE DEAD PAY FORWARD. No DOM, no timers: the browser UI
 // and the headless balance simulator drive exactly the same functions.
 // Every mutating call appends animation-ready events to a list it is given.
 
@@ -39,7 +39,7 @@ function freshHero(deck) {
   };
 }
 
-// A new duel. The player moves first; the Oracle, moving second, starts with
+// A new duel. The player moves first; Madame Probate, moving second, starts with
 // one extra card so the first move is not free. (Balance-simulated: with an
 // extra echo as well the second player won 65% of AI-vs-AI games; with the
 // extra card alone the split is close to even, and the human also sees the
@@ -60,7 +60,7 @@ export function newGame(seed) {
       player: [null, null, null],
       oracle: [null, null, null],
     },
-    intent: null, // the Oracle's foreseen next play, set by ai.js
+    intent: null, // Madame Probate's foreseen next play, set by ai.js
     log: [],
     stats: {
       player: { dealt: 0, echoesKindled: 0, cardsPlayed: 0 },
@@ -71,7 +71,7 @@ export function newGame(seed) {
   const opening = [];
   drawCards(state, 'player', OPENING_HAND, opening);
   drawCards(state, 'oracle', OPENING_HAND + 1, opening);
-  logLine(state, 'The duel begins. Your move, Ember Warden.');
+  logLine(state, 'The duel begins. Your move, Executor. The dead are already paying.');
   startTurn(state, 'player', opening);
   return state;
 }
@@ -159,7 +159,7 @@ export function drawCards(state, side, count, events) {
 }
 
 export function sideName(side) {
-  return side === 'player' ? 'You' : 'The Oracle';
+  return side === 'player' ? 'You' : 'Madame Probate';
 }
 
 function damageHero(state, side, amount, events, cause) {
@@ -169,7 +169,7 @@ function damageHero(state, side, amount, events, cause) {
   if (hero.life <= 0 && !state.winner) {
     state.winner = otherSide(side);
     events.push({ type: 'win', side: state.winner });
-    logLine(state, state.winner === 'player' ? 'The Oracle shatters into embers. You win!' : 'Your flame gutters out. The Oracle wins.');
+    logLine(state, state.winner === 'player' ? 'Madame Probate signs the ledger over. You win!' : 'Your account is settled in full. Madame Probate wins.');
   }
 }
 
@@ -192,7 +192,11 @@ export function reapTheDead(state, events) {
         state.heroes[side].echoes[card.element] += 1;
         state.stats[side].echoesKindled += 1;
         events.push({ type: 'death', side, lane, cardId: creature.id, element: card.element });
-        logLine(state, `${card.name} falls and kindles a ${card.element} echo.`);
+        logLine(state, `${card.name} falls — and pays forward a ${card.element} echo.`);
+        if (card.onDeath === 'draw') {
+          logLine(state, `${card.name}'s last will is read: ${sideName(side)} draw${side === 'player' ? '' : 's'} a card.`);
+          drawCards(state, side, 1, events);
+        }
       }
     });
   }
@@ -256,12 +260,12 @@ function resolveSpell(state, side, card, echoesSpent, target, events) {
       if (target.lane === 'hero') {
         if (target.side === foe) state.stats[side].dealt += damage;
         damageHero(state, target.side, damage, events, 'spell');
-        logLine(state, `Kindling Bolt scorches ${target.side === 'player' ? 'you' : 'the Oracle'} for ${damage}.`);
+        logLine(state, `Final Notice scorches ${target.side === 'player' ? 'you' : 'Madame Probate'} for ${damage}.`);
       } else {
         const creature = state.lanes[target.side][target.lane];
         creature.hp -= damage;
         events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: damage });
-        logLine(state, `Kindling Bolt hits ${cardOf(creature).name} for ${damage}.`);
+        logLine(state, `Final Notice hits ${cardOf(creature).name} for ${damage}.`);
       }
       break;
     }
@@ -270,7 +274,7 @@ function resolveSpell(state, side, card, echoesSpent, target, events) {
       const creature = state.lanes[target.side][target.lane];
       creature.hp -= damage;
       events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: damage });
-      logLine(state, `Shatter cracks ${cardOf(creature).name} for ${damage}.`);
+      logLine(state, `Foreclosure seizes ${cardOf(creature).name} for ${damage}.`);
       break;
     }
     case 'wild-growth': {
@@ -300,7 +304,16 @@ function resolveSpell(state, side, card, echoesSpent, target, events) {
     }
     case 'runes-of-insight': {
       drawCards(state, side, 2 + Math.min(power, 1), events);
-      logLine(state, `${sideName(side)} read${side === 'player' ? '' : 's'} the Runes of Insight.`);
+      logLine(state, `${sideName(side)} audit${side === 'player' ? '' : 's'} the ledger.`);
+      break;
+    }
+    case 'call-the-debt': {
+      // The one spell whose whole point is the echoes: base 2, +1 per echo.
+      const damage = 2 + power;
+      const creature = state.lanes[target.side][target.lane];
+      creature.hp -= damage;
+      events.push({ type: 'creatureDamage', side: target.side, lane: target.lane, amount: damage });
+      logLine(state, `Call the Debt collects ${damage} from ${cardOf(creature).name}.`);
       break;
     }
     default:
@@ -330,7 +343,7 @@ export function strikePhase(state, side, events) {
     if (targetLane === -1) {
       events.push({ type: 'strikeHero', side, lane, amount: attacker.atk });
       state.stats[side].dealt += attacker.atk;
-      logLine(state, `${cardOf(attacker).name} strikes ${foe === 'player' ? 'you' : 'the Oracle'} for ${attacker.atk}.`);
+      logLine(state, `${cardOf(attacker).name} strikes ${foe === 'player' ? 'you' : 'Madame Probate'} for ${attacker.atk}.`);
       damageHero(state, foe, attacker.atk, events, 'strike');
     } else {
       const defender = state.lanes[foe][targetLane];

@@ -1,4 +1,4 @@
-// main.js — EMBERFALL's conductor: screens, mouse and keyboard input, the
+// main.js — THE DEAD PAY FORWARD's conductor: screens, mouse and keyboard input, the
 // Oracle's paced turn, event-by-event animation playback, and the ?shot=
 // poses used to take the entry's screenshots from the real game.
 
@@ -44,14 +44,14 @@ function render() {
 
 function defaultHint() {
   if (!state || state.winner) return '';
-  if (ui.busy) return 'The Oracle moves…';
+  if (ui.busy) return 'Madame Probate moves…';
   if (ui.selected !== null) {
     const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
     if (card.kind === 'creature') return `Choose a glowing lane for ${card.name}. Esc to cancel.`;
     if (card.target === 'none') return `Click ${card.name} again to cast it. Esc to cancel.`;
     return `Choose a glowing target for ${card.name}. Esc to cancel.`;
   }
-  return 'Click a glowing card to play it. Fallen creatures kindle echoes that feed your next card.';
+  return 'Click a glowing card to play it. The fallen leave echoes: −1 cost, +1 attack, per echo.';
 }
 
 function refreshHint() {
@@ -209,7 +209,7 @@ async function playerPlays(choice) {
   render();
 }
 
-// End turn: your creatures strike, then the Oracle plays card by card.
+// End turn: your creatures strike, then Madame Probate plays card by card.
 async function playerEndsTurn() {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
   ui.busy = true;
@@ -276,7 +276,7 @@ function selectCard(handIndex) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
   if (!canPlayCard(state, 'player', handIndex)) {
     sfx.denied();
-    ui.hint = 'That card cannot be played now — check its ember cost, open lanes and targets.';
+    ui.hint = 'That card cannot be played now — check its toll cost, open lanes and targets.';
     render();
     return;
   }

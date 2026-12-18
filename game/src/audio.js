@@ -1,4 +1,4 @@
-// audio.js — EMBERFALL's sound, synthesised live with WebAudio: card slides,
+// audio.js — THE DEAD PAY FORWARD's sound, synthesised live with WebAudio: card slides,
 // ember chimes, strikes and the win flourish. No audio files at all.
 
 let context = null;

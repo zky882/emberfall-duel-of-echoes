@@ -1,4 +1,4 @@
-// main.ts — hands EMBERFALL in: copies game/ and screenshots/ from this
+// main.ts — hands THE DEAD PAY FORWARD in: copies game/ and screenshots/ from this
 // repository to the output directory and writes dossier.json there with the
 // kit's buildDossier. Runs on Node 22.18+ with the standard library only,
 // no network, and writes the same bytes on every run.
@@ -38,7 +38,7 @@ function handIn(): void {
     game_max_bytes: 50331648,
   });
   writeFileSync(join(outputDir, 'dossier.json'), dossier);
-  console.log(`EMBERFALL handed in: game/, screenshots/ and dossier.json (${dossier.length} bytes) in ${outputDir}`);
+  console.log(`THE DEAD PAY FORWARD handed in: game/, screenshots/ and dossier.json (${dossier.length} bytes) in ${outputDir}`);
 }
 
 handIn();

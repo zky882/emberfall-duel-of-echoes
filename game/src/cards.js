@@ -1,4 +1,4 @@
-// cards.js — the card pool of EMBERFALL: elements, creatures, spells, decks.
+// cards.js — the card pool of THE DEAD PAY FORWARD: elements, creatures, spells, decks.
 // Every name, number and picture seed here is original to this game.
 
 // The four elements. Each is told apart by colour AND shape, never text alone:
@@ -23,11 +23,11 @@ export const FEEDS_ON = { flame: 'leaf', leaf: 'wave', wave: 'stone', stone: 'fl
 // swift — may strike on the turn it is played. onPlay: a small arrival gift.
 export const CARD_POOL = [
   // Flame — fast, hungry, fragile.
-  { id: 'cinder-imp',    name: 'Cinder Imp',    element: 'flame', kind: 'creature', cost: 1, atk: 2, hp: 1, art: 'imp',     text: 'Small. Loud. On fire.' },
-  { id: 'ember-hound',   name: 'Ember Hound',   element: 'flame', kind: 'creature', cost: 2, atk: 3, hp: 2, art: 'hound',   text: 'It fetches ashes.' },
-  { id: 'pyre-phoenix',  name: 'Pyre Phoenix',  element: 'flame', kind: 'creature', cost: 5, atk: 6, hp: 4, art: 'phoenix', swift: true, text: 'Swift. Born mid-scream.' },
-  { id: 'cinder-titan',  name: 'Cinder Titan',  element: 'flame', kind: 'creature', cost: 7, atk: 8, hp: 8, art: 'titan',   text: 'The mountain learned to walk.' },
-  { id: 'kindling-bolt', name: 'Kindling Bolt', element: 'flame', kind: 'spell',    cost: 2, art: 'bolt',    target: 'any', text: 'Deal 3 damage to anything.' },
+  { id: 'cinder-imp',    name: 'Match Imp',    element: 'flame', kind: 'creature', cost: 1, atk: 2, hp: 1, art: 'imp',     text: 'Small. Loud. On fire.' },
+  { id: 'ember-hound',   name: 'Grave Hound',   element: 'flame', kind: 'creature', cost: 2, atk: 3, hp: 2, art: 'hound',   text: 'It fetches what was buried.' },
+  { id: 'pyre-phoenix',  name: 'Receipt Phoenix',  element: 'flame', kind: 'creature', cost: 5, atk: 6, hp: 4, art: 'phoenix', swift: true, text: 'Swift. Death, itemised.' },
+  { id: 'cinder-titan',  name: 'Kiln Titan',  element: 'flame', kind: 'creature', cost: 7, atk: 8, hp: 8, art: 'titan',   text: 'The mountain learned to walk.' },
+  { id: 'kindling-bolt', name: 'Final Notice', element: 'flame', kind: 'spell',    cost: 2, art: 'bolt',    target: 'any', text: 'Deal 3 damage to anything. Past due.' },
 
   // Wave — patient, mending, slippery.
   { id: 'mist-sprite',   name: 'Mist Sprite',   element: 'wave',  kind: 'creature', cost: 1, atk: 1, hp: 3, art: 'sprite',  onPlay: 'draw', text: 'Arrives: draw a card.' },
@@ -46,18 +46,20 @@ export const CARD_POOL = [
   { id: 'pebble-golem',  name: 'Pebble Golem',  element: 'stone', kind: 'creature', cost: 2, atk: 1, hp: 5, art: 'golem',   guard: true, text: 'Guard. Mostly pebble. Entirely stubborn.' },
   { id: 'granite-ram',   name: 'Granite Ram',   element: 'stone', kind: 'creature', cost: 3, atk: 4, hp: 3, art: 'ram',     text: 'It headbutts cliffs for practice.' },
   { id: 'obsidian-colossus', name: 'Obsidian Colossus', element: 'stone', kind: 'creature', cost: 8, atk: 9, hp: 9, art: 'colossus', text: 'The last word, carved in black glass.' },
-  { id: 'shatter',       name: 'Shatter',       element: 'stone', kind: 'spell',    cost: 3, art: 'crack',   target: 'enemyCreature', text: 'Deal 4 damage to an enemy creature.' },
-  { id: 'runes-of-insight', name: 'Runes of Insight', element: 'stone', kind: 'spell', cost: 2, art: 'runes', target: 'none', text: 'Draw 2 cards.' },
+  { id: 'shatter',       name: 'Foreclosure',       element: 'stone', kind: 'spell',    cost: 3, art: 'crack',   target: 'enemyCreature', text: 'Deal 4 damage to an enemy creature. Seized.' },
+  { id: 'runes-of-insight', name: 'Audit the Ledger', element: 'stone', kind: 'spell', cost: 2, art: 'runes', target: 'none', text: 'Draw 2 cards. Every echo accounted for.' },
+  { id: 'last-will',   name: 'Last Will',    element: 'stone', kind: 'creature', cost: 3, atk: 2, hp: 5, art: 'runes', guard: true, onDeath: 'draw', text: 'Guard. On death: draw a card. (And leave an echo.)' },
+  { id: 'call-the-debt', name: 'Call the Debt', element: 'flame', kind: 'spell',  cost: 2, art: 'bolt', target: 'enemyCreature', text: 'Deal 2 damage +1 per echo spent. Collect.' },
 ];
 
 export const CARD_BY_ID = Object.fromEntries(CARD_POOL.map((card) => [card.id, card]));
 
-// One recipe for both duelists: cheap cards twice, legends once. 28 cards.
+// One recipe for both duelists: cheap cards twice, legends once. 30 cards.
 export const DECK_RECIPE = [
   ['cinder-imp', 2], ['ember-hound', 2], ['pyre-phoenix', 1], ['cinder-titan', 1], ['kindling-bolt', 2],
   ['mist-sprite', 2], ['tide-serpent', 2], ['frost-revenant', 1], ['renewing-rain', 1], ['undertow', 1],
   ['thorn-cub', 2], ['grove-stag', 2], ['elder-treant', 1], ['wild-growth', 1],
-  ['pebble-golem', 2], ['granite-ram', 2], ['obsidian-colossus', 1], ['shatter', 1], ['runes-of-insight', 1],
+  ['pebble-golem', 2], ['granite-ram', 2], ['obsidian-colossus', 1], ['shatter', 1], ['runes-of-insight', 1], ['last-will', 1], ['call-the-debt', 1],
 ];
 
 export function deckSize() {

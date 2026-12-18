@@ -1,5 +1,5 @@
 // render.js — turns game state into the table you see: hero panels with life
-// orbs and echo orbs, the Oracle's ghost intent, both hands, the three lanes,
+// orbs and echo orbs, Madame Probate's ghost intent, both hands, the three lanes,
 // and the title / how-to / victory / defeat screens. Pure string building;
 // main.js owns input and timing.
 
@@ -8,8 +8,8 @@ import { HERO_LIFE, canPlayCard, cardOf, effectiveCost, echoesSpentOn, legalTarg
 import { cardArt, cardBack, elementGlyph, heroPortrait } from './art.js';
 
 const HERO_INFO = {
-  player: { name: 'Ember Warden', title: 'that is you, keeper of the last flame' },
-  oracle: { name: 'Ashen Oracle', title: 'it has already seen your next move' },
+  player: { name: 'The Executor', title: 'you collect what the fallen leave' },
+  oracle: { name: 'Madame Probate', title: 'she has already read your will' },
 };
 
 const LANE_RUNES = ['I', 'II', 'III'];
@@ -71,7 +71,7 @@ function echoOrbs(state, side) {
     .filter((key) => echoes[key] > 0)
     .map((key) => `<span class="echo-orb" title="${echoes[key]} ${key} echo${echoes[key] > 1 ? 'es' : ''}">${elementGlyph(key)}${echoes[key] > 1 ? `<b>${echoes[key]}</b>` : ''}</span>`)
     .join('');
-  return orbs || '<span class="echo-none">no echoes yet — let a creature fall</span>';
+  return orbs || '<span class="echo-none">none yet — the fallen leave them</span>';
 }
 
 export function heroPanel(state, side, ui) {
@@ -90,27 +90,27 @@ export function heroPanel(state, side, ui) {
       </div>
     </div>
     <div class="hero-stats">
-      <span class="ember-pool" title="ember: spend it to play cards">EMBER ${hero.ember}/${hero.maxEmber}</span>
+      <span class="ember-pool" title="toll: spend it to play cards">TOLL ${hero.ember}/${hero.maxEmber}</span>
       <span class="ember-pips">${pips}</span>
       <span class="deck-count" title="cards left in deck">DECK ${hero.deck.length}</span>
     </div>
-    <div class="echo-row"><span class="echo-label">ECHOES</span><span class="echo-orbs">${echoOrbs(state, side)}</span></div>
+    <div class="echo-row"><span class="echo-label">ECHOES<br><small>−1 cost · +1 atk</small></span><span class="echo-orbs">${echoOrbs(state, side)}</span></div>
   </section>`;
 }
 
-// The ghost of the Oracle's next play: element shape, cost and kind.
+// The ghost of Madame Probate's next play: element shape, cost and kind.
 export function intentPanel(state) {
   const intent = state.intent;
   if (!intent || state.winner) {
-    return `<section id="intent"><div><h3>THE ORACLE FORESEES</h3>
+    return `<section id="intent"><div><h3>FORESEEN — HER NEXT PLAY</h3>
       <p>${state.winner ? 'The duel is decided.' : 'Nothing. Its hand holds no play it loves.'}</p></div></section>`;
   }
   const element = ELEMENTS[intent.element];
   return `<section id="intent">
-    <div class="intent-ghost">${elementGlyph(intent.element)}<div class="intent-cost">${intent.cost}</div></div>
+    <div class="intent-ghost">${elementGlyph(intent.element)}<div class="intent-cost">${intent.cost}</div><div class="intent-next">NEXT</div></div>
     <div>
-      <h3>THE ORACLE FORESEES</h3>
-      <p>Next turn it plays a <b>${element.name} ${intent.kind}</b> costing <b>${intent.cost}</b>. Plan against it.</p>
+      <h3>FORESEEN — HER NEXT PLAY</h3>
+      <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost <b>${intent.cost}</b>.<br>She keeps her prophecy. Plan against it.</p>
     </div>
   </section>`;
 }
@@ -126,7 +126,7 @@ export function foeHand(state) {
     const offset = i - (count - 1) / 2;
     return `<div class="card-back" style="--rot:${offset * 5}deg;--lift:${Math.abs(offset) * 4}px;z-index:${i}">${cardBack()}</div>`;
   }).join('');
-  return `<div class="foe-hand" title="The Oracle holds ${count} cards">${backs}</div>`;
+  return `<div class="foe-hand" title="Madame Probate holds ${count} cards">${backs}</div>`;
 }
 
 export function lanesRow(state, side, ui) {
@@ -182,6 +182,24 @@ export function handFan(state, ui) {
 }
 
 // The whole table. ui: {selected, targets, laneTargets, busy, justPlayedUid, hint}
+// The one-line payoff readout shown while a card is selected: exactly what
+// the echoes buy, in numbers big enough to read at thumbnail size.
+export function echoPayoff(state, ui) {
+  if (ui.selected === undefined || ui.selected === null) return '';
+  const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
+  if (!card) return '';
+  const spent = echoesSpentOn(state, 'player', card);
+  if (spent === 0) return '';
+  const element = ELEMENTS[card.element];
+  const glyphs = elementGlyph(card.element).repeat(spent);
+  const gain = card.kind === 'creature'
+    ? `ENTERS AT ${card.atk + spent} ATK`
+    : `SPELL +${spent} STRONGER`;
+  return `<div id="echo-payoff"><span class="payoff-glyphs">${glyphs}</span>
+    <span><b>${spent} ${element.name.toUpperCase()} ECHO${spent > 1 ? 'ES' : ''}</b> PAY FORWARD → ${card.name.toUpperCase()}:
+    COST <s>${card.cost}</s> <b>${card.cost - spent}</b> · <b>${gain}</b></span></div>`;
+}
+
 export function tableHtml(state, ui) {
   return `
   <div id="rail">
@@ -196,7 +214,7 @@ export function tableHtml(state, ui) {
     ${midline(state)}
     ${lanesRow(state, 'player', ui)}
     <div id="hand-zone">
-      <div id="hint">${ui.hint ?? ''}</div>
+      ${echoPayoff(state, ui)}<div id="hint">${ui.hint ?? ''}</div>
       ${handFan(state, ui)}
       <button id="end-turn" ${ui.busy || state.turn !== 'player' || state.winner ? 'disabled' : ''}>
         END TURN<small>creatures strike · [E]</small>
@@ -214,14 +232,14 @@ export function titleHtml() {
   const ring = ELEMENT_KEYS.map((key) => `${elementGlyph(key)}<span class="feeds-arrow">▸</span>`).join('')
     .replace(/<span class="feeds-arrow">▸<\/span>$/, '');
   return `<div class="screen" id="title-screen">
-    <h1 class="game-logo">EMBERFALL</h1>
-    <div class="game-subtitle">DUEL OF ECHOES</div>
+    <h1 class="game-logo">THE DEAD<br>PAY FORWARD</h1>
+    <div class="game-subtitle">ECHOES · FORESIGHT · THREE LANES</div>
     <div class="title-ring">${ring}</div>
-    <p class="title-tagline">Your creatures fall — and their <b>echoes</b> make the next card cheaper and stronger.<br>
-    The Oracle's next play is <b>foreseen</b>. Out-plan it across three lanes.</p>
+    <p class="title-tagline">When your creature dies it leaves an <b>echo</b>: your next card of that element costs <b>1 less</b> and hits <b>+1 harder</b> per echo.<br>
+    Madame Probate's next play is <b>foreseen</b> — she has read your will. Out-plan her.</p>
     <div class="title-fan">${fan}</div>
     <div class="menu-buttons">
-      <button class="big-button" id="play-button">⚔ &nbsp;DUEL THE ORACLE</button>
+      <button class="big-button" id="play-button">⚔ &nbsp;OPEN THE LEDGER</button>
       <button class="big-button secondary" id="howto-button">HOW TO PLAY</button>
     </div>
     <div class="title-controls"><b>Mouse</b> click a card, then a lane or target &nbsp;·&nbsp; <b>1–8</b> select &nbsp;·&nbsp; <b>← →</b> aim &nbsp;·&nbsp; <b>Enter</b> play &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>M</b> mute</div>
@@ -234,12 +252,12 @@ export function howtoHtml() {
     <div class="howto-panel">
       <h2>HOW TO PLAY</h2>
       <div class="howto-grid">
-        <div><h3>THE DUEL</h3><p>You and the Ashen Oracle each guard <b>${HERO_LIFE} life</b> across <b>three lanes</b>. Reduce the Oracle to 0 before it does the same to you.</p></div>
-        <div><h3>YOUR TURN</h3><p>Draw a card, gain ember (grows by 1 each turn, to 9), and play creatures into empty lanes and spells from your hand. Press <b>END TURN</b> and your ready creatures strike.</p></div>
+        <div><h3>THE DUEL</h3><p>You and the Madame Probate each guard <b>${HERO_LIFE} life</b> across <b>three lanes</b>. Reduce Madame Probate to 0 before it does the same to you.</p></div>
+        <div><h3>YOUR TURN</h3><p>Draw a card, gain toll (grows by 1 each turn, to 9), and play creatures into empty lanes and spells from your hand. Press <b>END TURN</b> and your ready creatures strike.</p></div>
         <div><h3>STRIKES</h3><p>A creature hits the foe across its lane, or the enemy hero if the lane is open — unless a <b>GUARD</b> creature stands, which takes the blow. Struck creatures strike back. New creatures rest a turn unless <b>SWIFT</b>.</p></div>
-        <div><h3>ECHOES — THE HEART</h3><p>When your creature falls it kindles an <b>echo</b> of its element ${glyph('flame')}${glyph('wave')}${glyph('leaf')}${glyph('stone')}. Echoes discount your next card of that element by 1 each, and feed it: creatures enter with <b>+1 attack per echo</b>, spells grow stronger. Losing a creature is never only a loss.</p></div>
+        <div><h3>ECHOES — THE HEART</h3><p>When your creature falls it pays forward an <b>echo</b> of its element ${glyph('flame')}${glyph('wave')}${glyph('leaf')}${glyph('stone')}. Echoes discount your next card of that element by 1 each, and feed it: creatures enter with <b>+1 attack per echo</b>, spells grow stronger. Losing a creature is never only a loss.</p></div>
         <div><h3>ELEMENTS FEED</h3><p>${glyph('flame')} Flame burns ${glyph('leaf')} Leaf, Leaf drinks ${glyph('wave')} Wave, Wave wears ${glyph('stone')} Stone, Stone smothers Flame. Feeding on a foe deals <b>+1 damage</b>.</p></div>
-        <div><h3>THE FORESEEN PLAY</h3><p>The Oracle's next card is shown as a <b>ghost</b> — its element, cost and kind. It keeps its prophecy. Hold a removal spell, raise a Guard, or race it: you always know what is coming.</p></div>
+        <div><h3>THE FORESEEN PLAY</h3><p>Madame Probate's next card is shown as a <b>ghost</b> — its element, cost and kind. She keeps her prophecy. Hold a removal spell, raise a Guard, or race it: you always know what is coming.</p></div>
       </div>
       <div class="menu-buttons"><button class="big-button" id="howto-close">TO THE DUEL</button></div>
     </div>
@@ -253,12 +271,12 @@ export function endHtml(state) {
   return `<div class="screen dimmed" id="end-screen">
     <h1 class="end-title ${won ? 'victory' : 'defeat'}">${won ? 'VICTORY' : 'DEFEAT'}</h1>
     <p class="end-line">${won
-      ? 'The Ashen Oracle shatters into embers. The last flame is yours.'
-      : 'Your flame gutters out — but every fallen creature left an echo. Duel again.'}</p>
+      ? 'Madame Probate closes her ledger and signs it over. The estate is yours.'
+      : 'Your account is settled in full — but the dead still owe you echoes. Duel again.'}</p>
     <div class="end-stats">
       ${stat(state.round, 'ROUNDS')}
       ${stat(stats.dealt, 'DAMAGE DEALT')}
-      ${stat(stats.echoesKindled, 'ECHOES KINDLED')}
+      ${stat(stats.echoesKindled, 'ECHOES PAID FORWARD')}
       ${stat(Math.max(0, state.heroes.player.life), 'LIFE LEFT')}
     </div>
     <div class="menu-buttons end-buttons">

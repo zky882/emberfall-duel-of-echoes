@@ -1,4 +1,4 @@
-// ai.js — the Ashen Oracle's mind. It plays by readable heuristics, never at
+// ai.js — the Madame Probate's mind. It plays by readable heuristics, never at
 // random and never perfectly: it trades well, guards when hurt, removes big
 // threats, and — the point of the duel — its next play is foreseen and shown
 // to the player as a ghost card, so every Oracle turn can be countered.
@@ -9,7 +9,7 @@ import {
   endTurn, legalTargets, otherSide, playCard, strikeDamage,
 } from './rules.js';
 
-// Score one creature play into one lane. Higher is better; the Oracle plays
+// Score one creature play into one lane. Higher is better; Madame Probate plays
 // its best-scoring move while any move scores above PLAY_THRESHOLD.
 const PLAY_THRESHOLD = 1.0;
 
@@ -33,6 +33,7 @@ function creaturePlayScore(state, side, card, lane) {
   if (card.guard) score += state.heroes[side].life <= 14 ? 2.4 : 0.9;
   if (card.swift) score += 1.3;
   if (card.onPlay) score += 1.0;
+  if (card.onDeath) score += 1.2; // a Last Will pays out twice: card + echo
   score += effectiveCost(state, side, card) * 0.12; // spend ember, don't hoard
   return score;
 }
@@ -84,6 +85,12 @@ function spellPlayScore(state, side, card, target) {
       const hand = state.heroes[side].hand.length;
       return hand <= 3 ? 4.6 : hand <= 5 ? 2.6 : 0.6;
     }
+    case 'call-the-debt': {
+      const creature = state.lanes[target.side][target.lane];
+      const damage = 2 + power; // worth most when echoes make it lethal
+      if (damage >= creature.hp) return 3.3 + creature.atk * 0.9;
+      return creature.atk >= 6 ? 2.0 : 0.2;
+    }
     default:
       return 0;
   }
@@ -113,8 +120,8 @@ export function scoredPlays(state, side, emberOverride = null) {
   return plays.sort((a, b) => b.score - a.score);
 }
 
-// The Oracle's next single play, or null when it would rather hold its cards.
-// preferredCardId is the foreseen card: the Oracle honours its own prophecy
+// Madame Probate's next single play, or null when it would rather hold its cards.
+// preferredCardId is the foreseen card: Madame Probate honours its own prophecy
 // unless the board has changed enough to make another play clearly better.
 export function chooseNextPlay(state, side, preferredCardId = null) {
   const plays = scoredPlays(state, side).filter((play) => canPlayCard(state, side, play.handIndex));
@@ -127,7 +134,7 @@ export function chooseNextPlay(state, side, preferredCardId = null) {
   return plays[0].score >= PLAY_THRESHOLD ? plays[0] : null;
 }
 
-// What the Oracle will most likely open with next turn, shown to the player
+// What Madame Probate will most likely open with next turn, shown to the player
 // as a ghost: element, printed cost and kind — readable, counterable, and
 // honest, because chooseNextPlay is biased to keep the prophecy.
 export function foreseeIntent(state) {

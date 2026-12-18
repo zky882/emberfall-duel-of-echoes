@@ -6,10 +6,10 @@
   padding: 36px 60px 26px;
   background:
     radial-gradient(820px 460px at 50% 106%, rgba(255, 106, 26, 0.26), transparent 62%),
-    radial-gradient(900px 640px at 50% 38%, rgba(24, 10, 36, 0.72), rgba(13, 5, 20, 0.93) 78%);
+    radial-gradient(900px 640px at 50% 38%, rgba(10, 44, 36, 0.72), rgba(5, 22, 18, 0.94) 78%);
   backdrop-filter: blur(2.5px);
 }
-.screen.dimmed { background: rgba(10, 4, 16, 0.72); backdrop-filter: blur(2px); }
+.screen.dimmed { background: rgba(4, 18, 15, 0.74); backdrop-filter: blur(2px); }
 
 .game-logo {
   font-size: 104px; font-weight: bold; letter-spacing: 0.1em; text-indent: 0.1em;
@@ -20,7 +20,7 @@
 }
 .game-subtitle {
   margin-top: 8px; font-size: 25px; letter-spacing: 0.52em; text-indent: 0.52em;
-  color: #e6c9ff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  color: #bfe8d2; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
 }
 .title-ring { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
 .title-ring .glyph { width: 34px; height: 34px; display: block; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.7)); }
@@ -47,25 +47,25 @@
 }
 .big-button:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.13); }
 .big-button.secondary {
-  background: linear-gradient(180deg, #3d2a58, #241436 65%, #170b26);
-  border-color: #8d76a6; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(180deg, #17503f, #0e352b 65%, #081f1a);
+  border-color: #5f9a80; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
   font-size: 20px; padding: 16px 34px 14px;
 }
-.title-controls { margin-top: 15px; font-size: 14.5px; color: #c9a8d8; letter-spacing: 0.06em; }
+.title-controls { margin-top: 15px; font-size: 14.5px; color: #a8d8c4; letter-spacing: 0.06em; }
 .title-controls b { color: #ffd9a8; }
 
 /* How to play */
 .howto-panel {
   width: 820px; max-height: 690px; overflow: hidden;
   border: 1.5px solid rgba(201, 151, 63, 0.7); border-radius: 18px;
-  background: linear-gradient(170deg, rgba(48, 26, 64, 0.97), rgba(24, 12, 36, 0.98));
+  background: linear-gradient(170deg, rgba(16, 64, 52, 0.97), rgba(8, 34, 28, 0.98));
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
   padding: 30px 42px 26px;
 }
 .howto-panel h2 { font-size: 34px; letter-spacing: 0.18em; color: #ffd9a8; text-align: center; }
 .howto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 34px; margin-top: 20px; }
 .howto-grid h3 { font-size: 17px; color: #ffb52e; letter-spacing: 0.08em; margin-bottom: 4px; }
-.howto-grid p { font-size: 15.5px; line-height: 1.45; color: #eadcff; }
+.howto-grid p { font-size: 15.5px; line-height: 1.45; color: #dcf2e4; }
 .howto-grid .glyph { width: 16px; height: 16px; display: inline-block; vertical-align: -2px; }
 .howto-panel .menu-buttons { justify-content: center; margin-top: 22px; }
 
@@ -96,9 +96,12 @@
 .end-stat {
   width: 168px; padding: 16px 10px 13px; text-align: center;
   border: 1px solid rgba(201, 151, 63, 0.6); border-radius: 14px;
-  background: linear-gradient(170deg, rgba(52, 28, 66, 0.94), rgba(26, 13, 38, 0.96));
+  background: linear-gradient(170deg, rgba(18, 62, 52, 0.94), rgba(9, 34, 29, 0.96));
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
 }
 .end-stat .value { font-size: 42px; font-weight: bold; color: #ffd9a8; line-height: 1; }
-.end-stat .label { margin-top: 7px; font-size: 12.5px; letter-spacing: 0.18em; color: #c9a8d8; }
+.end-stat .label { margin-top: 7px; font-size: 12.5px; letter-spacing: 0.18em; color: #a8d8c4; }
 .screen .menu-buttons.end-buttons { margin-top: 40px; }
+
+.game-logo { line-height: 0.98; }
+#title-screen .game-logo { font-size: 76px; }

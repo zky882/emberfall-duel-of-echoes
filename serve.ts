@@ -1,4 +1,4 @@
-// serve.ts — play EMBERFALL locally: `node serve.ts` serves game/ as static
+// serve.ts — play THE DEAD PAY FORWARD locally: `node serve.ts` serves game/ as static
 // files at http://localhost:8080. Standard library only, no build step.
 
 import { createServer } from 'node:http';
@@ -35,5 +35,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, () => {
-  console.log(`EMBERFALL is on the table at http://localhost:${port} — duel the Oracle.`);
+  console.log(`THE DEAD PAY FORWARD is on the table at http://localhost:${port} — duel Madame Probate.`);
 });
