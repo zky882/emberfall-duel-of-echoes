@@ -1,5 +1,5 @@
 // main.js — screen conductor, mouse/keyboard input, Execute & Bank controls,
-// paced Madame Probate turns with hard prophecy resolution, and ?shot= staging.
+// paced Madame Probate turns with hard prophecy resolution, and replay screenshot poses.
 
 import { CARD_BY_ID } from './cards.js';
 import {

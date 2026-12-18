@@ -209,8 +209,8 @@ html, body {
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
 }
 
-.foe-hand { height: 50px; display: flex; justify-content: center; align-items: flex-start; }
-.foe-hand .card-back { width: 46px; height: 62px; margin: 0 -8px; transform-origin: 50% 130%; }
+.foe-hand { height: 44px; display: flex; justify-content: center; align-items: flex-start; }
+.foe-hand .card-back { width: 40px; height: 54px; margin: 0 -7px; transform-origin: 50% 130%; }
 .card-back-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.55)); }
 
 .lanes { display: flex; justify-content: center; gap: 28px; padding: 1px 0; }
@@ -265,6 +265,14 @@ html, body {
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
+/* Element accent on the prophecy ghost: blue means foreseen, edge colour means element. */
+.foreseen-ghost-card.el-flame { border-color: rgba(255,154,77,.95); box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 16px rgba(255,122,40,.28); }
+.foreseen-ghost-card.el-wave { border-color: rgba(92,194,255,.95); }
+.foreseen-ghost-card.el-leaf { border-color: rgba(104,224,141,.95); box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 16px rgba(73,204,114,.24); }
+.foreseen-ghost-card.el-stone { border-color: rgba(243,193,89,.95); box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 16px rgba(232,168,46,.26); }
+.foreseen-ghost-card.el-flame .ghost-label { color: #ffd2a8; }
+.foreseen-ghost-card.el-leaf .ghost-label { color: #c9f5d6; }
+.foreseen-ghost-card.el-stone .ghost-label { color: #ffe3a3; }
 .ghost-head { width: 100%; display: flex; align-items: center; justify-content: space-between; }
 .ghost-cost {
   position: relative; width: 32px; height: 32px; border-radius: 50%;
