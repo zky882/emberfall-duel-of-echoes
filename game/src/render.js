@@ -1,7 +1,7 @@
 // render.js — pure HTML rendering for table, board-level foreseen ghost cards,
 // title screen, how-to dialog, and probate settlement deed.
 
-import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, rarityOf, spellPayoffText } from './cards.js';
+import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, FEEDS_ON, rarityOf, spellPayoffText } from './cards.js';
 import {
   DIFFICULTIES, ECHO_ATK_CAP, EXECUTE_COST, HERO_LIFE, canExecute, canPlayCard, cardOf,
   echoesSpentOn, effectiveCost, legalTargets,
@@ -235,7 +235,11 @@ export function lanesRow(state, side, ui) {
 }
 
 export function midline(state, ui = {}) {
-  const ring = ELEMENT_KEYS.map((key) =>
+  // Ring order follows FEEDS_ON (flame -> leaf -> wave -> stone -> flame),
+  // not ELEMENT_KEYS declaration order, so "+1 vs next" reads true.
+  const ringOrder = [];
+  for (let key = 'flame'; !ringOrder.includes(key); key = FEEDS_ON[key]) ringOrder.push(key);
+  const ring = ringOrder.map((key) =>
     `${elementGlyph(key)}<span class="feeds-arrow">▸</span>`).join('').replace(/<span class="feeds-arrow">▸<\/span>$/, '');
   const muted = isMuted();
   return `<div id="midline">

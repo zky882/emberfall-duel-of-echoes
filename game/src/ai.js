@@ -138,11 +138,32 @@ export function chooseExecute(state, side) {
     // Only consider low-value, damaged, resting, or haunt/onDeath creatures.
     const gainEchoes = (card.haunt ? 2 : 1) + 1;
     const currentEchoes = hero.echoes[card.element];
-    const hasMatchInHand = hero.hand.some((id) => {
+    const hasMatchInHand = hero.hand.some((id, handIndex) => {
       const c = CARD_BY_ID[id];
-      if (c.element !== card.element) return false;
+      if (c.element !== card.element || c.cost < 3) return false;
       const newCost = Math.max(0, c.cost - (currentEchoes + gainEchoes));
-      return newCost <= hero.toll - EXECUTE_COST && c.cost >= 3;
+      if (newCost > hero.toll - EXECUTE_COST) return false;
+      // Affordability is not legality: a targetless spell (Foreclosure with
+      // an empty enemy board) must not justify the sacrifice. Check the
+      // match against the post-Execute board — toll paid, echoes gained,
+      // and the executed lane freed, so executing to make room for a
+      // creature on a full board still counts as playable.
+      const after = {
+        ...state,
+        heroes: {
+          ...state.heroes,
+          [side]: {
+            ...hero,
+            toll: hero.toll - EXECUTE_COST,
+            echoes: { ...hero.echoes, [card.element]: currentEchoes + gainEchoes },
+          },
+        },
+        lanes: {
+          ...state.lanes,
+          [side]: state.lanes[side].map((c2, l) => (l === lane ? null : c2)),
+        },
+      };
+      return canPlayCard(after, side, handIndex);
     });
     if (!hasMatchInHand) return;
     const boardLoss = creature.atk * 0.9 + creature.hp * 0.65 + (creature.sick ? -0.6 : 0.5);

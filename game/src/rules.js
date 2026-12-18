@@ -51,7 +51,8 @@ export const DIFFICULTIES = {
 };
 
 export function newGame(seed, difficulty = 'standard') {
-  const diff = DIFFICULTIES[difficulty] ? difficulty : 'standard';
+  // hasOwn, not truthiness: DIFFICULTIES['constructor'] is inherited.
+  const diff = Object.hasOwn(DIFFICULTIES, difficulty) ? difficulty : 'standard';
   const rng = makeRng(seed);
   const probateLife = DIFFICULTIES[diff].probateLife;
   const state = {
@@ -181,6 +182,7 @@ export function canExecute(state, side) {
 
 export function executeAlly(state, side, lane, events) {
   if (!canExecute(state, side)) return false;
+  if (!Number.isInteger(lane) || lane < 0 || lane >= LANE_COUNT) return false;
   const creature = state.lanes[side][lane];
   if (!creature || creature.bornRound === state.round) return false;
   const hero = state.heroes[side];
@@ -237,6 +239,7 @@ export function sideName(side) {
 }
 
 function damageHero(state, side, amount, events, cause) {
+  if (state.winner) return;
   const hero = state.heroes[side];
   hero.life -= amount;
   events.push({ type: 'heroDamage', side, amount, cause });
@@ -250,6 +253,7 @@ function damageHero(state, side, amount, events, cause) {
 }
 
 function mendHero(state, side, amount, events) {
+  if (state.winner) return 0; // the ledger is closed; no posthumous mending
   const hero = state.heroes[side];
   const healed = Math.min(amount, Math.max(0, hero.maxLife - hero.life));
   hero.life += healed;
@@ -258,8 +262,10 @@ function mendHero(state, side, amount, events) {
 }
 
 export function reapTheDead(state, events) {
+  if (state.winner) return; // decided duels settle nothing further
   for (const side of ['player', 'probate']) {
     state.lanes[side].forEach((creature, lane) => {
+      if (state.winner) return; // a death-draw fatigue may have just decided it
       if (creature && creature.hp <= 0) {
         state.lanes[side][lane] = null;
         const card = cardOf(creature);
@@ -286,7 +292,9 @@ export function playCard(state, side, handIndex, choice, events) {
   const hero = state.heroes[side];
   const card = CARD_BY_ID[hero.hand[handIndex]];
   if (card.kind === 'creature') {
-    if (choice?.lane == null || choice.lane < 0 || choice.lane >= LANE_COUNT) return false;
+    // Integer lanes only: 1.5 once slipped past the range check and was
+    // assigned as an array property, eating the card and its toll.
+    if (!Number.isInteger(choice?.lane) || choice.lane < 0 || choice.lane >= LANE_COUNT) return false;
     if (state.lanes[side][choice.lane]) return false;
   }
   if (card.kind === 'spell' && card.target && card.target !== 'none' && card.target !== 'allEnemies') {

@@ -43,7 +43,11 @@ function replayDuel(seed, stopRound = null, seenSet = null) {
 }
 
 export function replayShot(shot, seed = REPLAY_SEED) {
-  const duelSeed = Number.isFinite(seed) && seed !== 20261218 ? seed : REPLAY_SEED;
+  // Poses are choreographed around seed 586 — their banners and hints name
+  // its exact cards and lots — so a stray ?seed= must not silently swap in
+  // a different duel under the same copy. Ignore the parameter.
+  void seed;
+  const duelSeed = REPLAY_SEED;
 
   if (shot === 'title') {
     const state = replayDuel(duelSeed, 4);

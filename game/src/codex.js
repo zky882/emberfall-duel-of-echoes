@@ -40,23 +40,35 @@ const countedStates = new WeakSet();
 // fields are accepted only as finite numbers, `seen` keeps only known card
 // ids, de-duplicated (duplicates/unknown ids once read as >100% witnessed),
 // and fastestWin must floor to at least round 1 — a stored 0.5 used to
-// become 0, which no real win could ever beat.
+// become 0, which no real win could ever beat. Card-id membership uses
+// Object.hasOwn: CARD_BY_ID['constructor'] is truthy via the prototype
+// chain, so prototype keys once slipped into `seen` (131% witnessed).
+// Counts are also clamped to what real duels can produce: wins + losses
+// cannot exceed duels, bestChain cannot exceed the priciest card's toll
+// (echoes spent are capped by base cost), and the cumulative stats are
+// only ever written when a duel finishes, so duels=0 zeroes them.
+const MAX_CHAIN = Math.max(...CARD_POOL.map((card) => card.cost));
+
 function sanitizeRecord(parsed) {
   if (!parsed || typeof parsed !== 'object') return { ...EMPTY_RECORD, seen: [] };
   const count = (value) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
   const fastest = Number.isFinite(parsed.fastestWin) ? Math.floor(parsed.fastestWin) : null;
+  const duels = count(parsed.duels);
+  const wins = Math.min(count(parsed.wins), duels);
   return {
     seen: Array.isArray(parsed.seen)
-      ? [...new Set(parsed.seen.filter((id) => typeof id === 'string' && CARD_BY_ID[id]))]
+      ? [...new Set(parsed.seen.filter((id) => typeof id === 'string' && Object.hasOwn(CARD_BY_ID, id)))]
       : [],
-    duels: count(parsed.duels),
-    wins: count(parsed.wins),
-    losses: count(parsed.losses),
-    bestChain: count(parsed.bestChain),
-    propheciesBroken: count(parsed.propheciesBroken),
-    executed: count(parsed.executed),
-    echoesKindled: count(parsed.echoesKindled),
-    fastestWin: fastest !== null && fastest >= 1 ? fastest : null,
+    duels,
+    wins,
+    losses: Math.min(count(parsed.losses), duels - wins),
+    bestChain: duels > 0 ? Math.min(count(parsed.bestChain), MAX_CHAIN) : 0,
+    // Generous per-duel ceilings (one execute/prophecy per round at most,
+    // echoes bounded by creatures fielded): only absurd corruption trips them.
+    propheciesBroken: Math.min(count(parsed.propheciesBroken), duels * 100),
+    executed: Math.min(count(parsed.executed), duels * 100),
+    echoesKindled: Math.min(count(parsed.echoesKindled), duels * 200),
+    fastestWin: duels > 0 && fastest !== null && fastest >= 1 ? fastest : null,
   };
 }
 
@@ -90,6 +102,21 @@ export function freezeCodexRecords() {
   persistRecords = false;
 }
 
+// Starting a real duel from a shot pose ends the pose: restore the player's
+// actual record (the in-memory copy may hold a preview ledger or pose-duel
+// results) and resume persistence, so the real duel is recorded normally.
+// No-op when records were never frozen. Returns true if it unfroze.
+export function unfreezeCodexRecords() {
+  if (persistRecords) return false;
+  persistRecords = true;
+  record = loadRecord();
+  Object.assign(view, {
+    element: 'all', kind: 'all', rarity: 'all', owner: 'all', query: '',
+    sort: 'element', sealUnseen: false, selectedId: 'obsidian-colossus', echoSpend: 2,
+  });
+  return true;
+}
+
 // Used by reproducible ?shot=codex previews without touching the user's localStorage.
 export function setCodexPreview(previewRecord, opts = {}) {
   persistRecords = false;
@@ -110,7 +137,7 @@ export function recordSeenFromEvents(events) {
   const ids = new Set(record.seen);
   const before = ids.size;
   for (const event of events) {
-    if (event?.cardId && CARD_BY_ID[event.cardId] && SEEN_EVENT_TYPES.has(event.type)) {
+    if (event?.cardId && Object.hasOwn(CARD_BY_ID, event.cardId) && SEEN_EVENT_TYPES.has(event.type)) {
       ids.add(event.cardId);
     }
   }
@@ -128,10 +155,10 @@ export function recordSeenFromState(state) {
   if (!state) return;
   const ids = new Set(record.seen);
   const before = ids.size;
-  for (const id of state.heroes.player.hand) if (CARD_BY_ID[id]) ids.add(id);
+  for (const id of state.heroes.player.hand) if (Object.hasOwn(CARD_BY_ID, id)) ids.add(id);
   for (const side of ['player', 'probate']) {
     for (const creature of state.lanes[side]) {
-      if (creature?.id && CARD_BY_ID[creature.id]) ids.add(creature.id);
+      if (creature?.id && Object.hasOwn(CARD_BY_ID, creature.id)) ids.add(creature.id);
     }
   }
   if (ids.size !== before) {
@@ -233,7 +260,7 @@ function chipRow(group, options) {
 }
 
 function statsStrip() {
-  const seenCount = new Set(record.seen.filter((id) => CARD_BY_ID[id])).size;
+  const seenCount = new Set(record.seen.filter((id) => Object.hasOwn(CARD_BY_ID, id))).size;
   const total = CARD_POOL.length;
   const pct = Math.round((seenCount / total) * 100);
   const winRate = record.duels > 0 ? `${Math.round((record.wins / record.duels) * 100)}%` : '—';
@@ -259,16 +286,17 @@ function statsStrip() {
 function cardTile(card, isSelected) {
   const seen = record.seen.includes(card.id);
   const sealed = view.sealUnseen && !seen;
-  const rarity = rarityOf(card);
+  // A sealed tile stays sealed whole: no element, rarity, owner ribbon, or
+  // aria hint leaks what the wax is hiding (the dossier already sealed).
   const face = sealed
-    ? `<div class="codex-sealed">${cardBack()}<div class="codex-sealed-tag">SEALED<br>${ELEMENTS[card.element].name} · ${RARITY_LABEL[rarity]}</div></div>`
+    ? `<div class="codex-sealed">${cardBack()}<div class="codex-sealed-tag">SEALED</div></div>`
     : cardFace(card);
   return `<button class="codex-tile ${isSelected ? 'selected' : ''} ${seen ? '' : 'unseen'}"
       data-codex-card="${card.id}"
-      aria-label="${sealed ? `Sealed ${ELEMENTS[card.element].name} card, not yet witnessed` : `${card.name}, ${ELEMENTS[card.element].name} ${card.kind}, cost ${card.cost}${seen ? '' : ', not yet witnessed'}`}">
+      aria-label="${sealed ? 'Sealed card, not yet witnessed' : `${card.name}, ${ELEMENTS[card.element].name} ${card.kind}, cost ${card.cost}${seen ? '' : ', not yet witnessed'}`}">
     <span class="codex-tile-face">${face}</span>
     ${seen ? '' : '<span class="codex-unseen-ribbon">UNSEEN</span>'}
-    ${card.probateOnly ? '<span class="codex-probate-ribbon">PROBATE</span>' : ''}
+    ${card.probateOnly && !sealed ? '<span class="codex-probate-ribbon">PROBATE</span>' : ''}
   </button>`;
 }
 
@@ -441,7 +469,7 @@ export function codexHtml() {
 
 let closeCodex = () => {};
 
-function rerenderCodex(focusSearch = false) {
+function rerenderCodex(focusSearch = false, selection = null) {
   const overlay = document.getElementById('overlay');
   if (!overlay) return;
   const grid = overlay.querySelector('.codex-grid');
@@ -454,7 +482,12 @@ function rerenderCodex(focusSearch = false) {
     const input = document.getElementById('codex-search');
     if (input) {
       input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
+      // Restore the caret where the typist left it; forcing it to the end
+      // made mid-query edits jump on every keystroke.
+      const start = selection?.start ?? input.value.length;
+      const end = selection?.end ?? start;
+      input.setSelectionRange(
+        Math.min(start, input.value.length), Math.min(end, input.value.length));
     }
   }
 }
@@ -506,7 +539,7 @@ export function wireCodex(onClose) {
   const search = document.getElementById('codex-search');
   search?.addEventListener('input', () => {
     view.query = search.value;
-    rerenderCodex(true);
+    rerenderCodex(true, { start: search.selectionStart, end: search.selectionEnd });
   });
   search?.addEventListener('keydown', (event) => {
     // Keep typing in the search box from triggering game shortcuts; Escape

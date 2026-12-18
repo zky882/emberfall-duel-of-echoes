@@ -16,7 +16,7 @@ import { isMuted, setMuted, sfx } from './audio.js';
 import { replayShot } from './shots.js';
 import {
   codexHtml, codexKeydown, freezeCodexRecords, recordDuelResult, recordSeenFromEvents,
-  recordSeenFromState, setCodexPreview, wireCodex,
+  recordSeenFromState, setCodexPreview, unfreezeCodexRecords, wireCodex,
 } from './codex.js';
 
 const stage = document.getElementById('stage');
@@ -52,6 +52,10 @@ window.addEventListener('resize', fitStage);
 function render() {
   const table = document.getElementById('table');
   if (state) table.innerHTML = tableHtml(state, ui);
+  // Modal screens (title / howto / codex / settlement) isolate the table:
+  // without inert, Tab could focus END TURN or ? RULES behind the overlay
+  // and Enter would fire them mid-dialog.
+  table.inert = screen !== 'game';
   if (screen === 'game' || screen === 'end') recordSeenFromState(state);
   const overlay = document.getElementById('overlay');
   if (screen === 'title') overlay.innerHTML = titleHtml(difficulty);
@@ -320,6 +324,10 @@ function recoverFromError(err) {
 // ---------- game flow ----------
 
 function startDuel(seed) {
+  // A real duel started from a ?shot= pose ends the pose: restore the
+  // player's actual codex record and resume saving (poses freeze both),
+  // and drop the shot-only layout class.
+  if (unfreezeCodexRecords()) document.body.classList.remove('shot-mode');
   state = newGame(seed, difficulty);
   state.intent = foreseeIntent(state);
   screen = 'game';
@@ -686,6 +694,7 @@ function highlightAim() {
 }
 
 function openHowto() {
+  if (screen === 'howto') return; // re-entry would overwrite prevScreen and orphan the duel
   clearEchoSnapshot();
   prevScreen = screen;
   screen = 'howto';
@@ -698,6 +707,7 @@ function closeHowto() {
 }
 
 function openCodex() {
+  if (screen === 'codex') return; // same prevScreen protection as openHowto
   clearEchoSnapshot();
   prevScreen = screen;
   screen = 'codex';
@@ -712,27 +722,39 @@ function closeCodex() {
 
 // ---------- input wiring ----------
 
+// Muting mid-animation must not re-render the table: a full render replaces
+// the DOM nodes carrying lunge/shake classes and overwrites the live hint.
+// While busy, flip the flag and the button label in place only.
+function toggleMute() {
+  clearEchoSnapshot();
+  setMuted(!isMuted());
+  if (ui.busy) {
+    const button = document.getElementById('mute-toggle');
+    if (button) button.textContent = isMuted() ? '✕ MUTED' : '♪ SOUND';
+    return;
+  }
+  ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
+  if (screen === 'game') render();
+}
+
 function wireButtons() {
   const on = (id, handler) => document.getElementById(id)?.addEventListener('click', handler);
   on('play-button', () => startDuel((Math.random() * 1e9) | 0));
   on('howto-button', openHowto);
   on('codex-button', openCodex);
   if (screen === 'codex') wireCodex(closeCodex);
-  on('ingame-howto', () => { if (!ui.busy) openHowto(); });
+  // Table buttons are inert behind modal screens; the screen guards are the
+  // second lock (programmatic clicks bypass inert hit-testing).
+  on('ingame-howto', () => { if (screen === 'game' && !ui.busy) openHowto(); });
   on('howto-close', closeHowto);
   on('rematch-button', () => startDuel((Math.random() * 1e9) | 0));
   on('title-button', () => { screen = 'title'; prevScreen = 'title'; render(); });
-  on('end-turn', () => playerEndsTurn());
-  on('execute-btn', () => toggleExecuteMode());
-  on('toggle-bank', () => toggleBankEchoes());
-  on('echo-minus', () => adjustEchoSpend(-1));
-  on('echo-plus', () => adjustEchoSpend(1));
-  on('mute-toggle', () => {
-    clearEchoSnapshot();
-    setMuted(!isMuted());
-    ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
-    render();
-  });
+  on('end-turn', () => { if (screen === 'game') playerEndsTurn(); });
+  on('execute-btn', () => { if (screen === 'game') toggleExecuteMode(); });
+  on('toggle-bank', () => { if (screen === 'game') toggleBankEchoes(); });
+  on('echo-minus', () => { if (screen === 'game') adjustEchoSpend(-1); });
+  on('echo-plus', () => { if (screen === 'game') adjustEchoSpend(1); });
+  on('mute-toggle', () => { if (screen === 'game') toggleMute(); });
   stage.querySelectorAll('[data-difficulty]').forEach((button) => {
     button.addEventListener('click', () => {
       difficulty = button.dataset.difficulty;
@@ -813,13 +835,14 @@ stage.addEventListener('wheel', (event) => {
 
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
+  // Toggle keys must not machine-gun on key repeat: holding B/X/M once
+  // flipped bank/execute/mute back and forth until release.
+  if (event.repeat && (key === 'b' || key === 'x' || key === 'm')) return;
   // Any keypress is a real action: dismiss a frozen shot overlay first
   // (arrow-key aiming, mute, rules, no-op keys included), then handle it.
   if (screen !== 'codex') dismissEchoSnapshot();
   if (key === 'm') {
-    setMuted(!isMuted());
-    ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
-    if (screen === 'game') render();
+    toggleMute();
     return;
   }
   if (screen === 'codex') {
