@@ -211,6 +211,22 @@ html, body {
 #log.log-collapsed .log-lines { display: none; }
 #table.log-collapsed .hero-panel { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 #table.log-collapsed #intent { flex: 1; }
+/* Collapsed log frees rail height: spend it on larger, judge-legible hero
+   vitals instead of empty panel space. */
+#table.log-collapsed .portrait { width: 60px; height: 60px; }
+#table.log-collapsed .hero-top { gap: 12px; }
+#table.log-collapsed .life-seal { min-width: 38px; height: 38px; font-size: 21px; }
+#table.log-collapsed .hero-name { font-size: 17.5px; }
+#table.log-collapsed .hero-title { font-size: 14px; }
+#table.log-collapsed .toll-pool { font-size: 16px; }
+#table.log-collapsed .deck-count { font-size: 13px; }
+#table.log-collapsed .echo-label { font-size: 12.5px; }
+#table.log-collapsed .echo-token { padding: 4px 8px; }
+#table.log-collapsed .echo-token .glyph { width: 17px; height: 17px; }
+#table.log-collapsed .echo-token b { font-size: 13px; }
+#table.log-collapsed #intent h3 { font-size: 13px; }
+#table.log-collapsed #intent p { font-size: 15.5px; }
+#table.log-collapsed .prophecy-note { font-size: 14.5px; }
 .log-lines {
   flex: 1; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden;
 }
@@ -423,7 +439,7 @@ body.shot-mode #table { grid-template-columns: 234px 1fr; }
 body.shot-mode #log { padding: 10px 12px; }
 body.shot-mode .log-lines div { font-size: 12.5px; line-height: 1.42; padding: 3.5px 0; }
 body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.88); }
-body.shot-mode .settlement-deed { transform: scale(0.95); }
+body.shot-mode .settlement-deed { transform: scale(1); }
 body.shot-mode .has-cover-callout #echo-payoff,
 body.shot-mode .has-cover-callout #hint { visibility: hidden; }
 @keyframes payoff-pop { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
