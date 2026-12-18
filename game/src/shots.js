@@ -161,6 +161,9 @@ export function replayShot(shot, seed = REPLAY_SEED) {
     screen: 'game',
     ui: {
       selected,
+      // Cover pose uses the real log-toggle collapsed state: cleaner rail,
+      // hero life/TOLL/ECHOES panels stay visible for completeness.
+      logCollapsed: true,
       spendEchoes: true,
       laneTargets: emptyLanes(state, 'player'),
       targets: null,

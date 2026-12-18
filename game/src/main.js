@@ -1064,6 +1064,7 @@ function boot() {
     state = replay.state;
     screen = replay.screen;
     ui = { ...freshUi(), ...replay.ui };
+    if (replay.ui.logCollapsed) logCollapsed = true;
     refreshHint();
     if (replay.hint) ui.hint = replay.hint;
     render();
