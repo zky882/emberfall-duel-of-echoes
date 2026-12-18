@@ -144,7 +144,7 @@
 
 .deed-seal-wrap {
   position: absolute; right: 24px; top: 16px;
-  width: 138px; height: 138px;
+  width: 152px; height: 152px;
   transform: rotate(8deg);
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4));
 }
@@ -154,7 +154,7 @@
 .deed-folio { font-size: 12px; font-weight: bold; letter-spacing: 0.22em; color: #7a5222; }
 .deed-title {
   margin-top: 5px;
-  font-size: 76px; font-weight: bold; letter-spacing: 0.1em; line-height: 1.04; white-space: nowrap;
+  font-size: 84px; font-weight: bold; letter-spacing: 0.1em; line-height: 1.04; white-space: nowrap;
 }
 .deed-title.victory { color: #8f1b14; text-shadow: 0 1px 0 rgba(255, 248, 220, 0.8); }
 .deed-title.defeat  { color: #36322e; }
@@ -164,7 +164,7 @@
   margin-top: 18px;
   display: flex; flex-direction: column; gap: 10px;
 }
-.deed-row { display: flex; align-items: baseline; gap: 10px; font-size: 21px; }
+.deed-row { display: flex; align-items: baseline; gap: 10px; font-size: 22px; }
 .deed-k { color: #3a220c; letter-spacing: 0.03em; white-space: nowrap; }
 .deed-dots { flex: 1; border-bottom: 2px dotted rgba(90, 58, 24, 0.45); transform: translateY(-4px); }
 .deed-v { font-size: 27px; font-weight: bold; color: #7a1810; white-space: nowrap; }
@@ -172,7 +172,7 @@
 
 .seal-row { display: flex; gap: 7px; margin-top: 18px; flex-wrap: nowrap; justify-content: center; }
 .seal {
-  font-size: 12.5px; font-weight: bold; letter-spacing: 0.08em; color: #fff6e0;
+  font-size: 13.5px; font-weight: bold; letter-spacing: 0.08em; color: #fff6e0;
   background: linear-gradient(180deg, #9e1b14, #6e110c);
   border: 1.5px solid #d9a857;
   border-radius: 5px; padding: 6px 11px; white-space: nowrap;
