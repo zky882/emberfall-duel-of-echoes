@@ -595,7 +595,7 @@ body.shot-mode .has-cover-callout #hint { visibility: hidden; }
   box-shadow: 0 3px 10px rgba(0,0,0,0.6);
 }
 .damage-preview.lethal { background: #c01808; border-color: #ffd978; color: #fff6dc; animation: lethal-pulse 0.7s ease-in-out infinite; }
-.damage-preview.lane-preview { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); z-index: 9; }
+.damage-preview.lane-preview { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); z-index: 9; font-size: 13px; padding: 1px 9px; }
 .lane-slot { position: relative; }
 @keyframes lethal-pulse { 0%,100% { scale: 1; } 50% { scale: 1.12; } }
 #stage.micro-shake { animation: micro-shake 0.13s ease; }
