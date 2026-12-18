@@ -34,12 +34,20 @@ export function cardFace(card, opts = {}) {
           : '';
   const legendMark = rarity === 'legend' ? '<span class="legend-star" title="Legend (cost 6+)">★</span>' : '';
 
+  // Rules read upright with bold keywords; flavor is lighter italic.
+  // Keyword-chip cards describe the effect instead of repeating the chip word.
+  const boldRules = (card.rules ?? '').replace(/\b(Arrives|Death|Execute|Guard|Swift|Haunt|echo|echoes)\b/g, '<b>$1</b>');
+  const body = [
+    card.rules ? `<div class="card-rules">${boldRules}</div>` : '',
+    card.flavor ? `<div class="card-flavor">${card.flavor}</div>` : '',
+  ].join('') || `<div class="card-rules">${card.text}</div>`;
+
   const stats = card.kind === 'creature'
     ? `<div class="card-stats">
          <div class="stat-badge atk ${opts.atk > card.atk ? 'boosted' : ''}"><span class="stat-icon">⚔</span>${opts.atk ?? card.atk}</div>
          <div class="stat-badge hp ${opts.hp < (opts.maxHp ?? card.hp) ? 'wounded' : ''}"><span class="stat-icon">♥</span>${opts.hp ?? card.hp}</div>
        </div>`
-    : '<div class="card-stats"><div class="spell-mark">✦ SPELL ✦</div></div>';
+    : `<div class="card-stats spell-foot" aria-hidden="true"><span class="spell-foot-rule"></span>${elementGlyph(card.element)}<span class="spell-foot-rule"></span></div>`;
 
   const classes = [
     'card', `el-${card.element}`, `rarity-${rarity}`,
@@ -72,7 +80,7 @@ export function cardFace(card, opts = {}) {
       </div>
       <div class="card-art">${cardArt(card)}</div>
       <div class="card-type">${elementGlyph(card.element)}<span>${element.name}${card.kind === 'spell' ? ' spell' : ''}</span>${keyword}</div>
-      <div class="card-text">${card.text}</div>
+      <div class="card-text${card.rules ? '' : ' flavor-only'}">${body}</div>
       ${stats}
     </div>
     ${opts.sick ? '<div class="resting-tag">RESTING</div>' : ''}
@@ -115,7 +123,7 @@ export function heroPanel(state, side, ui) {
       ${penaltyTag}
       <span class="deck-count" title="cards left in deck">DECK ${hero.deck.length}</span>${previewTag}
     </div>
-    <div class="echo-row"><span class="echo-label">ECHOES<br><small>−1 toll · +1 atk</small></span><span class="echo-orbs" id="echoes-${side}">${echoTokens(state, side)}</span></div>
+    <div class="echo-row"><span class="echo-label">ECHOES<br><small>−1 toll · +1 atk/dmg</small></span><span class="echo-orbs" id="echoes-${side}">${echoTokens(state, side)}</span></div>
   </section>`;
 }
 
@@ -349,7 +357,7 @@ export function tableHtml(state, ui) {
   const execLabel = state.heroes.player.executedThisTurn ? 'USED THIS TURN' : `${EXECUTE_COST} TOLL · +1 ECHO`;
   return `
   <div id="rail">
-    <div id="title-plate"><b>THE DEAD PAY FORWARD</b><span>fall → echo → −1 toll · +1 atk</span></div>
+    <div id="title-plate"><b>THE DEAD PAY FORWARD</b><span>fall → echo → −1 toll · +1 atk/dmg</span></div>
     ${heroPanel(state, 'probate', ui)}
     ${intentPanel(state)}
     ${logPanel(state, ui)}
@@ -376,8 +384,8 @@ export function tableHtml(state, ui) {
   ${echoSnapshotOverlay(ui.echoSnapshot)}`;
 }
 
-function muteCorner() {
-  return `<button class="mute-corner" id="mute-toggle-corner" title="Toggle sound (M)" aria-label="Toggle sound">${isMuted() ? '✕' : '♪'}</button>`;
+function muteCorner(top = false) {
+  return `<button class="mute-corner${top ? ' mute-corner-top' : ''}" id="mute-toggle-corner" title="Toggle sound (M)" aria-label="Toggle sound" aria-pressed="${isMuted()}">${isMuted() ? '✕' : '♪'}</button>`;
 }
 
 export function titleHtml(difficulty = 'standard') {
@@ -386,7 +394,7 @@ export function titleHtml(difficulty = 'standard') {
     const offset = i - 2;
     return cardFace(CARD_BY_ID[id], { rot: offset * 5.2, lift: Math.abs(offset) * 10, z: 5 - Math.abs(offset) });
   }).join('');
-  return `<div class="screen" id="title-screen">${muteCorner()}
+  return `<div class="screen title-screen" id="title-screen">${muteCorner(true)}
     <div class="title-ledger-frame">
       <div class="title-kicker">PROBATE COURT · THREE-LOT DUEL</div>
       <h1 class="game-logo">THE DEAD PAY FORWARD</h1>
@@ -395,20 +403,20 @@ export function titleHtml(difficulty = 'standard') {
         <span class="hook-arrow">➔</span>
         <div class="hook-step"><span class="hook-num">II</span><b>ECHO OWED</b><small class="hook-glyphs">${elementGlyph('flame')}${elementGlyph('wave')}${elementGlyph('leaf')}${elementGlyph('stone')}</small></div>
         <span class="hook-arrow">➔</span>
-        <div class="hook-step"><span class="hook-num">III</span><b>−1 TOLL · +1 ATK</b><small>feeds next same-element card</small></div>
+        <div class="hook-step"><span class="hook-num">III</span><b>−1 TOLL · +1 ATK/DMG</b><small>feeds next same-element card</small></div>
       </div>
       <div class="title-fan">${fan}</div>
       <div class="difficulty-row" role="group" aria-label="difficulty">
         <span class="difficulty-label">MADAME PROBATE</span>
-        ${[['gentle', 'GENTLE · 20'], ['standard', 'STANDARD · 26'], ['ruthless', 'RUTHLESS · 29']]
-          .map(([key, label]) => `<button class="difficulty-button ${difficulty === key ? 'chosen' : ''}" data-difficulty="${key}">${label}</button>`).join('')}
+        ${Object.entries(DIFFICULTIES)
+          .map(([key, d]) => `<button class="difficulty-button ${difficulty === key ? 'chosen' : ''}" data-difficulty="${key}" title="Madame Probate starts at ${d.probateLife} life" aria-pressed="${difficulty === key}">${key.toUpperCase()} · <span class="diff-hp">♥ ${d.probateLife}</span></button>`).join('')}
       </div>
       <div class="menu-buttons">
-        <button class="big-button" id="play-button">OPEN THE LEDGER</button>
+        <button class="big-button primary" id="play-button">START DUEL<small>open the ledger</small></button>
         <button class="big-button secondary" id="howto-button">HOW TO PLAY</button>
         <button class="big-button secondary" id="codex-button">ESTATE CODEX</button>
       </div>
-      <div class="title-controls"><b>Click</b> card → lot/target &nbsp;·&nbsp; <b>X</b> execute ally &nbsp;·&nbsp; <b>−/+</b> echoes spent &nbsp;·&nbsp; <b>B</b> bank all &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>C</b> codex &nbsp;·&nbsp; <b>M</b> mute</div>
+      <div class="title-legend"><span class="legend-star">★</span> Legend (toll 6+) &nbsp;·&nbsp; <span class="diff-hp">♥</span> Madame Probate's starting life</div>
     </div>
   </div>`;
 }

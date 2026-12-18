@@ -45,40 +45,40 @@ export function spellPayoffText(card, spent) {
 
 export const CARD_POOL = [
   // Flame — fast debts, scorched paper, high leverage.
-  { id: 'match-imp',        name: 'Match Imp',         element: 'flame', kind: 'creature', cost: 1, atk: 2, hp: 1, art: 'imp',         text: 'Struck once. Billed twice.' },
-  { id: 'grave-hound',      name: 'Grave Hound',       element: 'flame', kind: 'creature', cost: 2, atk: 3, hp: 2, art: 'hound',       text: 'Fetches deeds from buried vaults.' },
-  { id: 'receipt-phoenix',  name: 'Receipt Phoenix',   element: 'flame', kind: 'creature', cost: 5, atk: 6, hp: 4, art: 'phoenix',     swift: true, text: 'Swift. Ashes itemized in full.' },
-  { id: 'kiln-titan',       name: 'Kiln Titan',        element: 'flame', kind: 'creature', cost: 7, atk: 8, hp: 8, art: 'titan',       text: 'Forged from melted estate seals.' },
-  { id: 'final-notice',     name: 'Final Notice',      element: 'flame', kind: 'spell',    cost: 2, art: 'bolt',    target: 'any',           effect: { type: 'damage', base: 3, perEcho: 1 }, text: 'Deal 3 (+1/echo) to a creature or a hero.' },
-  { id: 'call-the-debt',    name: 'Call the Debt',     element: 'flame', kind: 'spell',    cost: 2, art: 'summons', target: 'enemyCreature', effect: { type: 'damage', base: 2, perEcho: 2 }, text: 'Deal 2 (+2/echo) to a foe.' },
+  { id: 'match-imp',        name: 'Match Imp',         element: 'flame', kind: 'creature', cost: 1, atk: 2, hp: 1, art: 'imp',         flavor: 'Struck once. Billed twice.', text: 'Struck once. Billed twice.' },
+  { id: 'grave-hound',      name: 'Grave Hound',       element: 'flame', kind: 'creature', cost: 2, atk: 3, hp: 2, art: 'hound',       flavor: 'Fetches deeds from buried vaults.', text: 'Fetches deeds from buried vaults.' },
+  { id: 'receipt-phoenix',  name: 'Receipt Phoenix',   element: 'flame', kind: 'creature', cost: 5, atk: 6, hp: 4, art: 'phoenix',     swift: true, rules: 'Strikes the round it arrives.', flavor: 'Ashes itemized in full.', text: 'Strikes the round it arrives. Ashes itemized in full.' },
+  { id: 'kiln-titan',       name: 'Kiln Titan',        element: 'flame', kind: 'creature', cost: 7, atk: 8, hp: 8, art: 'titan',       flavor: 'Forged from melted estate seals.', text: 'Forged from melted estate seals.' },
+  { id: 'final-notice',     name: 'Final Notice',      element: 'flame', kind: 'spell',    cost: 2, art: 'bolt',    target: 'any',           effect: { type: 'damage', base: 3, perEcho: 1 }, rules: 'Deal 3 (+1/echo) to a creature or a hero.', text: 'Deal 3 (+1/echo) to a creature or a hero.' },
+  { id: 'call-the-debt',    name: 'Call the Debt',     element: 'flame', kind: 'spell',    cost: 2, art: 'summons', target: 'enemyCreature', effect: { type: 'damage', base: 2, perEcho: 2 }, rules: 'Deal 2 (+2/echo) to a foe.', text: 'Deal 2 (+2/echo) to a foe.' },
 
   // Wave — ink, tide, haunting echoes.
-  { id: 'mist-sprite',      name: 'Mist Sprite',       element: 'wave',  kind: 'creature', cost: 1, atk: 1, hp: 3, art: 'sprite',      onPlay: 'draw', text: 'Arrives: draw a card.' },
-  { id: 'tide-serpent',     name: 'Tide Serpent',      element: 'wave',  kind: 'creature', cost: 3, atk: 3, hp: 4, art: 'serpent',     onPlay: 'mend', text: 'Arrives: mend your hero 2.' },
-  { id: 'haunted-ledger',   name: 'Haunted Ledger',    element: 'wave',  kind: 'creature', cost: 3, atk: 2, hp: 4, art: 'ghostledger', haunt: true, text: 'Haunt: leaves 2 echoes on death.' },
-  { id: 'frost-revenant',   name: 'Frost Revenant',    element: 'wave',  kind: 'creature', cost: 4, atk: 4, hp: 5, art: 'revenant',    text: 'Drowned holding the deed.' },
-  { id: 'undertow',         name: 'Undertow',          element: 'wave',  kind: 'spell',    cost: 2, art: 'wave',    target: 'enemyCreature', effect: { type: 'bounce', base: 0, perEcho: 1 }, text: 'Bounce a foe (+1 hero dmg/echo).' },
-  { id: 'renewing-rain',    name: 'Renewing Rain',     element: 'wave',  kind: 'spell',    cost: 3, art: 'rain',    target: 'none',          effect: { type: 'mendDraw', base: 5, perEcho: 1, draw: 1 }, text: 'Mend 5 (+1/echo). Draw 1.' },
+  { id: 'mist-sprite',      name: 'Mist Sprite',       element: 'wave',  kind: 'creature', cost: 1, atk: 1, hp: 3, art: 'sprite',      onPlay: 'draw', rules: 'Arrives: draw a card.', text: 'Arrives: draw a card.' },
+  { id: 'tide-serpent',     name: 'Tide Serpent',      element: 'wave',  kind: 'creature', cost: 3, atk: 3, hp: 4, art: 'serpent',     onPlay: 'mend', rules: 'Arrives: mend your hero 2.', text: 'Arrives: mend your hero 2.' },
+  { id: 'haunted-ledger',   name: 'Haunted Ledger',    element: 'wave',  kind: 'creature', cost: 3, atk: 2, hp: 4, art: 'ghostledger', haunt: true, rules: 'Leaves 2 echoes on death.', text: 'Leaves 2 echoes on death.' },
+  { id: 'frost-revenant',   name: 'Frost Revenant',    element: 'wave',  kind: 'creature', cost: 4, atk: 4, hp: 5, art: 'revenant',    flavor: 'Drowned holding the deed.', text: 'Drowned holding the deed.' },
+  { id: 'undertow',         name: 'Undertow',          element: 'wave',  kind: 'spell',    cost: 2, art: 'wave',    target: 'enemyCreature', effect: { type: 'bounce', base: 0, perEcho: 1 }, rules: 'Bounce a foe (+1 hero dmg/echo).', text: 'Bounce a foe (+1 hero dmg/echo).' },
+  { id: 'renewing-rain',    name: 'Renewing Rain',     element: 'wave',  kind: 'spell',    cost: 3, art: 'rain',    target: 'none',          effect: { type: 'mendDraw', base: 5, perEcho: 1, draw: 1 }, rules: 'Mend 5 (+1/echo). Draw 1.', text: 'Mend 5 (+1/echo). Draw 1.' },
 
   // Leaf — living hedgerows and heirloom wards.
-  { id: 'thorn-cub',        name: 'Thorn Cub',         element: 'leaf',  kind: 'creature', cost: 2, atk: 2, hp: 3, art: 'cub',         guard: true, text: 'Guard. Briar of the boundary.' },
-  { id: 'grove-stag',       name: 'Grove Stag',        element: 'leaf',  kind: 'creature', cost: 4, atk: 4, hp: 5, art: 'stag',        text: 'Antlers older than the title.' },
-  { id: 'elder-treant',     name: 'Elder Treant',      element: 'leaf',  kind: 'creature', cost: 6, atk: 5, hp: 9, art: 'treant',      guard: true, text: 'Guard. Witness to three wills.' },
-  { id: 'wild-growth',      name: 'Wild Growth',       element: 'leaf',  kind: 'spell',    cost: 2, art: 'sprout',  target: 'allyCreature',  effect: { type: 'buff', base: 2, perEcho: 1 }, text: 'Give an ally +2/+2 (+1/echo).' },
+  { id: 'thorn-cub',        name: 'Thorn Cub',         element: 'leaf',  kind: 'creature', cost: 2, atk: 2, hp: 3, art: 'cub',         guard: true, rules: 'Intercepts strikes aimed at your hero.', flavor: 'Briar of the boundary.', text: 'Intercepts strikes aimed at your hero. Briar of the boundary.' },
+  { id: 'grove-stag',       name: 'Grove Stag',        element: 'leaf',  kind: 'creature', cost: 4, atk: 4, hp: 5, art: 'stag',        flavor: 'Antlers older than the title.', text: 'Antlers older than the title.' },
+  { id: 'elder-treant',     name: 'Elder Treant',      element: 'leaf',  kind: 'creature', cost: 6, atk: 5, hp: 9, art: 'treant',      guard: true, rules: 'Intercepts strikes aimed at your hero.', flavor: 'Witness to three wills.', text: 'Intercepts strikes aimed at your hero. Witness to three wills.' },
+  { id: 'wild-growth',      name: 'Wild Growth',       element: 'leaf',  kind: 'spell',    cost: 2, art: 'sprout',  target: 'allyCreature',  effect: { type: 'buff', base: 2, perEcho: 1 }, rules: 'Give an ally +2/+2 (+1/echo).', text: 'Give an ally +2/+2 (+1/echo).' },
 
   // Stone — vaults, liens, foreclosure.
-  { id: 'pebble-golem',     name: 'Pebble Golem',      element: 'stone', kind: 'creature', cost: 2, atk: 1, hp: 5, art: 'golem',       guard: true, text: 'Guard. Boundary marker, unmoved.' },
-  { id: 'granite-ram',      name: 'Granite Ram',       element: 'stone', kind: 'creature', cost: 3, atk: 4, hp: 3, art: 'ram',         text: 'Breaks sealed vaults on notice.' },
-  { id: 'last-will',        name: 'Last Will',         element: 'stone', kind: 'creature', cost: 3, atk: 2, hp: 5, art: 'will',        guard: true, onDeath: 'draw', text: 'Guard. Death: draw 1 + echo.' },
-  { id: 'obsidian-colossus',name: 'Obsidian Colossus', element: 'stone', kind: 'creature', cost: 8, atk: 9, hp: 9, art: 'colossus',    text: 'Final clause, carved in slate.' },
-  { id: 'foreclosure',      name: 'Foreclosure',       element: 'stone', kind: 'spell',    cost: 3, art: 'crack',   target: 'enemyCreature', effect: { type: 'damage', base: 4, perEcho: 1 }, text: 'Deal 4 (+1/echo) to a foe.' },
-  { id: 'audit-ledger',     name: 'Audit the Ledger',  element: 'stone', kind: 'spell',    cost: 2, art: 'runes',   target: 'none',          effect: { type: 'draw', base: 2, perEcho: 1, cap: 1 }, text: 'Draw 2 (+1 with echo).' },
-  { id: 'estate-auction',   name: 'Estate Auction',    element: 'stone', kind: 'spell',    cost: 4, art: 'gavel',   target: 'allEnemies',    effect: { type: 'aoeDamage', base: 2, perEcho: 1, cap: 1 }, text: 'Deal 2 (+1 with echo) to all foes.' },
+  { id: 'pebble-golem',     name: 'Pebble Golem',      element: 'stone', kind: 'creature', cost: 2, atk: 1, hp: 5, art: 'golem',       guard: true, rules: 'Intercepts strikes aimed at your hero.', flavor: 'Boundary marker, unmoved.', text: 'Intercepts strikes aimed at your hero. Boundary marker, unmoved.' },
+  { id: 'granite-ram',      name: 'Granite Ram',       element: 'stone', kind: 'creature', cost: 3, atk: 4, hp: 3, art: 'ram',         flavor: 'Breaks sealed vaults on notice.', text: 'Breaks sealed vaults on notice.' },
+  { id: 'last-will',        name: 'Last Will',         element: 'stone', kind: 'creature', cost: 3, atk: 2, hp: 5, art: 'will',        guard: true, onDeath: 'draw', rules: 'Death: draw 1 + echo.', text: 'Death: draw 1 + echo.' },
+  { id: 'obsidian-colossus',name: 'Obsidian Colossus', element: 'stone', kind: 'creature', cost: 8, atk: 9, hp: 9, art: 'colossus',    flavor: 'Final clause, carved in slate.', text: 'Final clause, carved in slate.' },
+  { id: 'foreclosure',      name: 'Foreclosure',       element: 'stone', kind: 'spell',    cost: 3, art: 'crack',   target: 'enemyCreature', effect: { type: 'damage', base: 4, perEcho: 1 }, rules: 'Deal 4 (+1/echo) to a foe.', text: 'Deal 4 (+1/echo) to a foe.' },
+  { id: 'audit-ledger',     name: 'Audit the Ledger',  element: 'stone', kind: 'spell',    cost: 2, art: 'runes',   target: 'none',          effect: { type: 'draw', base: 2, perEcho: 1, cap: 1 }, rules: 'Draw 2 (+1 with echo).', text: 'Draw 2 (+1 with echo).' },
+  { id: 'estate-auction',   name: 'Estate Auction',    element: 'stone', kind: 'spell',    cost: 4, art: 'gavel',   target: 'allEnemies',    effect: { type: 'aoeDamage', base: 2, perEcho: 1, cap: 1 }, rules: 'Deal 2 (+1 with echo) to all foes.', text: 'Deal 2 (+1 with echo) to all foes.' },
 
   // Madame Probate exclusives — asymmetric counterplay against the Executor.
-  { id: 'contested-will',   name: 'Contested Will',    element: 'wave',  kind: 'spell',    cost: 3, art: 'sealbreak', target: 'none', probateOnly: true, effect: { type: 'stealEcho', base: 1, perEcho: 1, cap: 1 }, text: 'Steal 1 echo (+1 w/ echo), or draw.' },
-  { id: 'codicil',          name: 'Codicil',           element: 'stone', kind: 'spell',    cost: 3, art: 'quill',     target: 'none', probateOnly: true, effect: { type: 'codicil', base: 2, perEcho: 1, draw: 1 }, text: 'Mend 2 (+1/echo), draw 1.' },
-  { id: 'probate-fee',      name: 'Probate Fee',       element: 'flame', kind: 'creature', cost: 3, atk: 2, hp: 4, art: 'scale', probateOnly: true, feeAura: true, text: 'When you Execute, she mends 2.' },
+  { id: 'contested-will',   name: 'Contested Will',    element: 'wave',  kind: 'spell',    cost: 3, art: 'sealbreak', target: 'none', probateOnly: true, effect: { type: 'stealEcho', base: 1, perEcho: 1, cap: 1 }, rules: 'Steal 1 echo (+1 w/ echo), or draw.', text: 'Steal 1 echo (+1 w/ echo), or draw.' },
+  { id: 'codicil',          name: 'Codicil',           element: 'stone', kind: 'spell',    cost: 3, art: 'quill',     target: 'none', probateOnly: true, effect: { type: 'codicil', base: 2, perEcho: 1, draw: 1 }, rules: 'Mend 2 (+1/echo), draw 1.', text: 'Mend 2 (+1/echo), draw 1.' },
+  { id: 'probate-fee',      name: 'Probate Fee',       element: 'flame', kind: 'creature', cost: 3, atk: 2, hp: 4, art: 'scale', probateOnly: true, feeAura: true, rules: 'When you Execute, she mends 2.', text: 'When you Execute, she mends 2.' },
 ];
 
 export const CARD_BY_ID = Object.fromEntries(CARD_POOL.map((card) => [card.id, card]));

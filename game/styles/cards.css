@@ -77,8 +77,14 @@
 
 .card-text {
   margin-top: 2px; font-size: 10.6px; line-height: 1.2; color: #3d220a;
-  font-style: italic; flex: 1; overflow: hidden;
+  flex: 1; overflow: hidden;
+  display: flex; flex-direction: column; gap: 2px;
 }
+.card-rules { font-style: normal; color: #331c07; }
+.card-rules b { color: #1f1002; }
+.card-flavor { font-style: italic; color: rgba(93, 61, 24, 0.78); }
+/* Short flavor-only text sits centred in its slot instead of hugging the type line */
+.card-text.flavor-only { justify-content: center; padding-bottom: 6px; }
 
 .card-stats { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 2px; }
 .stat-badge {
@@ -100,11 +106,10 @@
 .stat-badge.boosted { color: #eaffea; background: radial-gradient(circle at 35% 28%, #7ee787, #1f8a3d 62%, #0b4d20); border-color: #f7cf54; box-shadow: 0 0 14px rgba(73, 204, 114, 0.95); }
 .stat-badge.wounded { color: #ffd2c4; animation: hp-alarm 1s ease-in-out infinite; }
 @keyframes hp-alarm { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.4); } }
-.spell-mark {
-  width: 100%; text-align: center;
-  font-size: 10.5px; letter-spacing: 0.16em; color: #633e10; font-weight: bold;
-  padding-bottom: 3px;
-}
+/* Spell foot: quiet divider + element glyph (type line already says SPELL) */
+.spell-foot { align-items: center; gap: 6px; height: 32px; padding: 0 4px; }
+.spell-foot .glyph { width: 13px; height: 13px; flex: none; display: block; opacity: 0.75; }
+.spell-foot-rule { flex: 1; border-top: 1.5px dotted rgba(99, 62, 16, 0.5); }
 
 /* Board lane cards */
 .lane-slot .card { width: 138px; height: 178px; cursor: default; --art-h: 50px; }

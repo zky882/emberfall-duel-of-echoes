@@ -106,7 +106,7 @@ function defaultHint() {
   }
   const echoes = Object.values(state.heroes.player.echoes).reduce((a, b) => a + b, 0);
   if (echoes > 0 && stats.biggestChain === 0) {
-    return 'Echoes are owed: play a matching-element card for −1 toll and +1 atk per echo (or B to bank).';
+    return 'Echoes are owed: play a matching-element card for −1 toll and +1 atk/dmg per echo (or B to bank).';
   }
   if (state.intent && state.round <= 3) {
     return `Her FORESEEN play: ${prophecyNote(state.intent)}`;
@@ -824,7 +824,7 @@ function toggleMute() {
     return;
   }
   ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
-  if (screen === 'game') render();
+  render(); // corner mute icon must reflect M on title/end screens too
 }
 
 function wireButtons() {

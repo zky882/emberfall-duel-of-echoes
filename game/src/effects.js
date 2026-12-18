@@ -102,7 +102,7 @@ export function flyEchoSparks(fromEl, cardEl, elementKey, count = 3) {
   if (!stageEl || !fromEl || !cardEl) return;
   const colour = ELEMENTS[elementKey]?.bright ?? '#e8a82e';
   const costEl = cardEl.querySelector('.cost-gem') ?? cardEl;
-  const atkEl = cardEl.querySelector('.stat-badge.atk') ?? cardEl.querySelector('.spell-mark') ?? cardEl;
+  const atkEl = cardEl.querySelector('.stat-badge.atk') ?? cardEl.querySelector('.spell-foot') ?? cardEl;
   const targets = [costEl, atkEl, costEl].slice(0, Math.max(1, Math.min(count, 3)));
   const from = stagePoint(fromEl);
   const ringAt = (pt) => {

@@ -388,7 +388,7 @@ function detailPanel(card) {
     <h2>${sealed ? 'Sealed Entry' : card.name}</h2>
     <p class="codex-detail-flavor">${sealed
       ? 'The court keeps this page waxed shut until you witness the card across the table.'
-      : card.text}</p>
+      : (card.flavor ?? card.rules ?? card.text)}</p>
     ${!sealed && keywords.length ? `<div class="codex-keywords">${keywords.map(([, label, gloss]) =>
       `<p><b>${label}</b> — ${gloss}</p>`).join('')}</div>` : ''}
     <div class="codex-detail-rows">

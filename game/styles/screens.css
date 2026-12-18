@@ -9,6 +9,13 @@
     radial-gradient(960px 660px at 50% 40%, rgba(36, 26, 18, 0.88), rgba(14, 9, 6, 0.96) 78%);
   backdrop-filter: blur(2.5px);
 }
+/* Title sits over a live table: blur + deepen so no ghost title/hand bleeds through */
+.screen.title-screen {
+  background:
+    radial-gradient(860px 480px at 50% 105%, rgba(180, 74, 28, 0.18), transparent 62%),
+    radial-gradient(960px 660px at 50% 40%, rgba(30, 21, 14, 0.94), rgba(10, 6, 4, 0.985) 78%);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
 .screen.dimmed { background: rgba(12, 8, 6, 0.88); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 
 /* Title screen framed as an embossed probate ledger cover */
@@ -57,6 +64,7 @@
 .hook-arrow { font-size: 22px; color: #9e1b14; font-weight: bold; }
 
 .title-fan { display: flex; justify-content: center; margin-top: 16px; height: 214px; }
+.title-fan .card { backface-visibility: hidden; -webkit-backface-visibility: hidden; outline: 1px solid transparent; }
 .title-fan .card { width: 144px; height: 200px; --art-h: 68px; margin: 0 -4px; transform-origin: 50% 125%; cursor: default; }
 
 .difficulty-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; position: relative; z-index: 5; }
@@ -69,10 +77,12 @@
 }
 .difficulty-button:hover { filter: brightness(1.22); }
 .difficulty-button.chosen {
-  color: #291606; font-weight: bold; border-color: #f7cf54;
-  background: linear-gradient(180deg, #fae4b4, #e8a82e);
-  box-shadow: 0 0 14px rgba(232, 168, 46, 0.55);
+  color: #f7cf54; font-weight: bold; border-color: #f7cf54;
+  background: linear-gradient(180deg, rgba(84, 58, 18, 0.92), rgba(46, 31, 12, 0.95));
+  box-shadow: inset 0 0 0 1px rgba(247, 207, 84, 0.35), 0 0 10px rgba(232, 168, 46, 0.35);
 }
+.diff-hp { color: #ff8a75; font-weight: bold; }
+.difficulty-button.chosen .diff-hp { color: #ffb199; }
 
 .menu-buttons { display: flex; gap: 16px; margin-top: 14px; }
 .big-button {
@@ -86,13 +96,25 @@
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 .big-button:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.12); }
+.big-button.primary {
+  font-size: 24px; padding: 12px 52px 10px; line-height: 1.08;
+  border: 2.5px solid #ffe9b0;
+  background: linear-gradient(180deg, #d83426, #a11f16 55%, #6e110c);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 30px rgba(216, 52, 38, 0.55),
+    inset 0 1px 0 rgba(255, 236, 200, 0.65), inset 0 -8px 14px rgba(60, 6, 3, 0.45);
+}
+.big-button.primary small {
+  display: block; font-size: 11px; font-weight: normal; letter-spacing: 0.24em;
+  text-transform: uppercase; color: rgba(255, 233, 200, 0.78); margin-top: 2px;
+}
+.menu-buttons { align-items: stretch; }
 .big-button.secondary {
   background: linear-gradient(180deg, #33251a, #211710 65%, #160f0a);
   border-color: #b89154; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
   font-size: 18px; padding: 13px 30px 12px; color: #f0dec0;
 }
-.title-controls { margin-top: 12px; font-size: 13.5px; color: #bfa988; letter-spacing: 0.04em; }
-.title-controls b { color: #f3d494; }
+.title-legend { margin-top: 11px; font-size: 12.5px; color: rgba(191, 169, 136, 0.85); letter-spacing: 0.05em; }
+.title-legend .legend-star { font-size: 13px; }
 
 /* How to play modal */
 .howto-panel {
@@ -191,6 +213,7 @@
   border: 1.5px solid rgba(200,155,79,0.55);
 }
 .mute-corner:hover { border-color: #f3d494; color: #fff3da; }
+.mute-corner-top { top: 16px; bottom: auto; }
 .deed-seal-wrap.seal-stamp-in { animation: seal-stamp 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) 0.3s both; }
 @keyframes seal-stamp {
   0% { transform: rotate(8deg) scale(2.1); opacity: 0; }
