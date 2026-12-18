@@ -143,39 +143,39 @@
 }
 
 .deed-seal-wrap {
-  position: absolute; right: 28px; top: 22px;
-  width: 112px; height: 112px;
+  position: absolute; right: 24px; top: 16px;
+  width: 138px; height: 138px;
   transform: rotate(8deg);
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4));
 }
 .wax-seal-svg { width: 100%; height: 100%; display: block; }
 
-.deed-header { padding-right: 110px; border-bottom: 2px solid rgba(90, 58, 24, 0.45); padding-bottom: 14px; }
+.deed-header { padding-right: 148px; border-bottom: 2px solid rgba(90, 58, 24, 0.45); padding-bottom: 14px; }
 .deed-folio { font-size: 12px; font-weight: bold; letter-spacing: 0.22em; color: #7a5222; }
 .deed-title {
   margin-top: 5px;
-  font-size: 46px; font-weight: bold; letter-spacing: 0.07em; line-height: 1.04; white-space: nowrap;
+  font-size: 76px; font-weight: bold; letter-spacing: 0.1em; line-height: 1.04; white-space: nowrap;
 }
 .deed-title.victory { color: #8f1b14; text-shadow: 0 1px 0 rgba(255, 248, 220, 0.8); }
 .deed-title.defeat  { color: #36322e; }
-.deed-sub { margin-top: 6px; font-size: 16.5px; font-style: italic; color: #472c14; line-height: 1.3; }
+.deed-sub { margin-top: 6px; font-size: 17.5px; font-style: italic; color: #472c14; line-height: 1.3; }
 
 .deed-ledger {
   margin-top: 18px;
-  display: flex; flex-direction: column; gap: 9px;
+  display: flex; flex-direction: column; gap: 10px;
 }
-.deed-row { display: flex; align-items: baseline; gap: 10px; font-size: 19px; }
+.deed-row { display: flex; align-items: baseline; gap: 10px; font-size: 21px; }
 .deed-k { color: #3a220c; letter-spacing: 0.03em; white-space: nowrap; }
 .deed-dots { flex: 1; border-bottom: 2px dotted rgba(90, 58, 24, 0.45); transform: translateY(-4px); }
-.deed-v { font-size: 22px; font-weight: bold; color: #7a1810; white-space: nowrap; }
+.deed-v { font-size: 27px; font-weight: bold; color: #7a1810; white-space: nowrap; }
 .deed-loss .deed-v { color: #2b2824; }
 
 .seal-row { display: flex; gap: 7px; margin-top: 18px; flex-wrap: nowrap; justify-content: center; }
 .seal {
-  font-size: 11px; font-weight: bold; letter-spacing: 0.1em; color: #fff6e0;
+  font-size: 12.5px; font-weight: bold; letter-spacing: 0.08em; color: #fff6e0;
   background: linear-gradient(180deg, #9e1b14, #6e110c);
   border: 1.5px solid #d9a857;
-  border-radius: 5px; padding: 5px 10px; white-space: nowrap;
+  border-radius: 5px; padding: 6px 11px; white-space: nowrap;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
 }
 .deed-loss .seal { background: #4a443e; border-color: #9e9588; }

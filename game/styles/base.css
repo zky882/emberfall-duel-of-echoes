@@ -106,7 +106,7 @@ html, body {
 }
 .hero-meta { min-width: 0; }
 .hero-name { font-size: 16.5px; white-space: nowrap; letter-spacing: 0.03em; color: #fae6c3; line-height: 1.12; }
-.hero-title { font-size: 11.5px; font-style: italic; color: #c4ae8c; margin-top: 2px; line-height: 1.2; }
+.hero-title { font-size: 12.5px; font-style: italic; color: #c4ae8c; margin-top: 2px; line-height: 1.2; }
 
 .hero-stats { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: nowrap; }
 .toll-pool { white-space: nowrap; color: #f3d494; font-weight: bold; font-size: 14px; letter-spacing: 0.03em; }
@@ -121,11 +121,11 @@ html, body {
   background: #8f1b14; border: 1px solid #f3a694; border-radius: 4px; padding: 1px 4px;
   white-space: nowrap;
 }
-.deck-count { color: #b59f7e; font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+.deck-count { color: #cdb489; font-size: 12px; margin-left: auto; white-space: nowrap; }
 
 .echo-row { display: flex; align-items: center; gap: 7px; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(200, 155, 79, 0.22); }
-.echo-label { font-size: 10.5px; letter-spacing: 0.12em; color: #c4ae8c; line-height: 1.18; }
-.echo-label small { letter-spacing: 0.01em; font-size: 9.5px; color: #f3d494; }
+.echo-label { font-size: 11.5px; letter-spacing: 0.12em; color: #c4ae8c; line-height: 1.18; }
+.echo-label small { letter-spacing: 0.01em; font-size: 10.5px; color: #f3d494; }
 .echo-orbs { display: flex; gap: 5px; align-items: center; min-height: 28px; flex-wrap: wrap; }
 .echo-token {
   position: relative; display: inline-flex; align-items: center; gap: 2px;
@@ -168,11 +168,11 @@ html, body {
   background: #145a9e; color: #fff; font-size: 9px; font-weight: bold;
   letter-spacing: 0.14em; padding: 1.5px 6px; border-radius: 6px; border: 1px solid #dff3ff;
 }
-#intent h3 { font-size: 10.5px; letter-spacing: 0.14em; color: #8fd4ff; font-weight: bold; }
-#intent p { font-size: 13.5px; color: #e8f3ff; margin-top: 3px; line-height: 1.28; }
+#intent h3 { font-size: 11.5px; letter-spacing: 0.14em; color: #8fd4ff; font-weight: bold; }
+#intent p { font-size: 14.5px; color: #e8f3ff; margin-top: 3px; line-height: 1.28; }
 #intent p b { color: #fae4b4; }
 #intent p s { opacity: 0.55; margin-right: 2px; }
-.prophecy-note { font-size: 11.5px; color: #9fc5e2; font-style: italic; }
+.prophecy-note { font-size: 12.5px; color: #9fc5e2; font-style: italic; }
 
 /* Ledger entries log (fills remaining rail height cleanly) */
 #log {

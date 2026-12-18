@@ -137,7 +137,7 @@ export function intentPanel(state) {
     <div>
       <h3>FORESEEN — HER NEXT PLAY</h3>
       <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost ${costText}${where}.<br>
-      <span class="prophecy-note">Pinned exactly there — station a counter across from it, or remove her target to break it (−1 toll).</span></p>
+      <span class="prophecy-note">Pinned there — station a counter across, or break it (−1 toll).</span></p>
     </div>
   </section>`;
 }
@@ -407,10 +407,10 @@ export function endHtml(state) {
       <div class="deed-seal-wrap" title="settlement grade">${waxSealSvg(grade, !won)}</div>
       <div class="deed-header">
         <div class="deed-folio">PROBATE COURT · ${diffLabel.toUpperCase()} DOCKET · ROUND ${state.round}</div>
-        <h1 class="deed-title ${won ? 'victory' : 'defeat'}">${won ? 'ESTATE SETTLED' : 'ACCOUNT CLOSED'}</h1>
+        <h1 class="deed-title ${won ? 'victory' : 'defeat'}">${won ? 'VICTORY' : 'DEFEAT'}</h1>
         <p class="deed-sub">${won
-          ? 'PAID IN FULL — Madame Probate closes her ledger and signs the estate over.'
-          : 'DELINQUENT — Your account is foreclosed, yet the dead still owe you echoes.'}</p>
+          ? 'ESTATE SETTLED · PAID IN FULL — Madame Probate closes her ledger and signs the estate over.'
+          : 'ACCOUNT CLOSED · DELINQUENT — Your account is foreclosed, yet the dead still owe you echoes.'}</p>
       </div>
       <div class="deed-ledger">
         ${row('Rounds Settled', state.round)}
