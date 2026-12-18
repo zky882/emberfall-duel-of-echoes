@@ -167,18 +167,8 @@ export function replayShot(shot, seed = REPLAY_SEED) {
       busy: false,
       echoSnapshot: {
         element: 'stone',
-        // Soul-fire wisps frozen mid-flight from the echo tray toward the
-        // selected card's cost/attack numerals; no static arc line.
-        wisps: [
-          { x: 262, y: 712, scale: 0.8, opacity: 0.85 },
-          { x: 368, y: 672, scale: 0.65, opacity: 0.7 },
-          { x: 472, y: 638, scale: 1, opacity: 0.95 },
-          { x: 574, y: 616, scale: 0.8, opacity: 0.85 },
-          { x: 662, y: 604, scale: 1.25, opacity: 1 },
-        ],
-        rings: [
-          { x: 724, y: 604 },
-        ],
+        // Static cover: echo-fed rim glow + breathing tray only, no frozen
+        // soul-fire wisps (they read as noise at judge thumbnail size).
         banner: '3 STONE ECHOES → COST 8→5 · 12 ATK',
         bannerClass: 'cover-callout',
       },
