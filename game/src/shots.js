@@ -5,7 +5,7 @@ import { CARD_BY_ID } from './cards.js';
 import { emptyLanes, executeAlly, newGame } from './rules.js';
 import { foreseeIntent, takeAiTurn } from './ai.js';
 
-const CANONICAL_SEED = 586;
+const REPLAY_SEED = 586;
 
 // Replay a real Standard duel up to the start of targetRound (player turn) or end of duel.
 function replayDuel(seed, stopRound = null) {
@@ -25,8 +25,8 @@ function replayDuel(seed, stopRound = null) {
   return state;
 }
 
-export function stagedShot(shot, seed = CANONICAL_SEED) {
-  const duelSeed = Number.isFinite(seed) && seed !== 20261218 ? seed : CANONICAL_SEED;
+export function replayShot(shot, seed = REPLAY_SEED) {
+  const duelSeed = Number.isFinite(seed) && seed !== 20261218 ? seed : REPLAY_SEED;
 
   if (shot === 'title') {
     const state = replayDuel(duelSeed, 4);

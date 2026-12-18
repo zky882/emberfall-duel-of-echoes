@@ -303,7 +303,7 @@ export function tableHtml(state, ui) {
   const execLabel = state.heroes.player.executedThisTurn ? 'USED THIS TURN' : `${EXECUTE_COST} TOLL · +1 ECHO`;
   return `
   <div id="rail">
-    <div id="title-plate"><b>THE DEAD PAY FORWARD</b><span>fall → echo owed → −1 toll · +1 atk</span></div>
+    <div id="title-plate"><b>THE DEAD PAY FORWARD</b><span>fall → echo → −1 toll · +1 atk</span></div>
     ${heroPanel(state, 'probate', ui)}
     ${intentPanel(state)}
     ${logPanel(state)}

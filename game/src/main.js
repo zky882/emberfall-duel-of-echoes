@@ -7,13 +7,13 @@ import {
   executeAlly, executableLanes, legalTargets, newGame, playCard, strikePhase,
 } from './rules.js';
 import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } from './ai.js';
-import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
-import { artDefs } from './art.js';
 import {
   burst, flipFromRect, floatNumber, flyEcho, initEffects, shakeStage, showBanner, victoryRain,
 } from './effects.js';
+import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
+import { artDefs } from './art.js';
 import { isMuted, setMuted, sfx } from './audio.js';
-import { stagedShot } from './shots.js';
+import { replayShot } from './shots.js';
 
 const stage = document.getElementById('stage');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -761,12 +761,12 @@ function boot() {
   const seed = Number(params.get('seed') ?? 20261218);
   if (shot) {
     document.body.classList.add('shot-mode');
-    const staged = stagedShot(shot, seed);
-    state = staged.state;
-    screen = staged.screen;
-    ui = { ...freshUi(), ...staged.ui };
+    const replay = replayShot(shot, seed);
+    state = replay.state;
+    screen = replay.screen;
+    ui = { ...freshUi(), ...replay.ui };
     refreshHint();
-    if (staged.hint) ui.hint = staged.hint;
+    if (replay.hint) ui.hint = replay.hint;
     render();
     if (screen === 'end' && state.winner === 'player') victoryRain();
     return;
