@@ -398,7 +398,7 @@ export function titleHtml(difficulty = 'standard') {
   }).join('');
   return `<div class="screen title-screen" id="title-screen">${muteCorner(true)}
     <div class="title-ledger-frame">
-      <div class="title-kicker">PROBATE COURT · THREE-LOT DUEL</div>
+      <div class="title-kicker">PROBATE COURT · 26-CARD ESTATE · THREE-LOT DUEL</div>
       <h1 class="game-logo">THE DEAD PAY FORWARD</h1>
       <div class="hook-strip" aria-label="Core rule">
         <div class="hook-step"><span class="hook-num">I</span><b>FALL OR EXECUTE</b><small>a creature dies</small></div>
