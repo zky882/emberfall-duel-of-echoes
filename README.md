@@ -9,9 +9,9 @@ You are **The Executor**; across three probate lots sits **Madame Probate**, and
 
 ## Core hooks
 
-- **The dead pay forward.** When a creature falls it leaves an echo of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Matching-element cards cost 1 less toll and gain +1 attack (or scaled spell power) per echo spent. You can toggle **SPEND / BANK (`B`)** to save echoes for a bigger chain later.
-- **Execute (`X`, 1 toll, once per turn).** Sacrifice one of your own creatures on the board for **+1 bonus echo** (2 echoes total, or 3 from a **Haunt** creature), unlocking same-turn discounts or denying Madame Probate's targeted prophecy.
-- **Hard foreseen prophecy on the board.** Madame Probate's opening move appears directly on the board as a blue-ink **FORESEEN** ghost card in her chosen lot (or a target stamp on spells). She must play it if legal; if you deny her target or play, her prophecy **breaks** and she loses **1 toll** next turn.
+- **The dead pay forward.** When a creature falls it leaves an echo of its element — Flame ▲, Wave ●, Leaf ◆, Stone ■. Matching-element cards cost 1 less toll and gain +1 attack (max +4) or scaled spell power per echo spent. Spend **exactly as many as you choose** (`−`/`+`, mouse wheel, or the payoff-bar steppers) and bank the rest (`B` banks all) for a bigger chain later.
+- **Execute (`X`, 1 toll, once per turn).** Sacrifice one of your own creatures for **+1 bonus echo** (2 total, or 3 from a **Haunt**) — but never one that arrived this round.
+- **Hard foreseen prophecy on the board.** Madame Probate's opening move appears as a blue-ink **FORESEEN** ghost pinned to its lot (or a target stamp on spells) — she cannot dodge to another lot. Station a counter across from it, or remove her spell's target and her prophecy **breaks**: she loses **1 toll** next turn.
 - **Asymmetric 26-card pool.** Both duelists bring 32-card decks; Madame Probate runs three exclusives (**Contested Will**, **Codicil**, **Probate Fee**) that punish careless executes and contest your echoes.
 - **Elements feed.** Flame burns Leaf, Leaf drinks Wave, Wave wears Stone, Stone smothers Flame (+1 combat damage).
 
@@ -23,20 +23,20 @@ Zero build step, zero external assets, zero network requests inside `game/`.
 node serve.ts        # then open http://localhost:8080
 ```
 
-Controls: click a glowing card then a lot or target (`Right-click` or `B` to bank echoes), `X` to Execute an ally, `1`–`8` select, `←`/`→` aim, `Enter` confirm, `E` end turn, `?` rules, `M` mute, `R` rematch.
+Controls: click a glowing card then a lot or target, `−`/`+` or mouse wheel to choose echoes spent, `Right-click`/`B` to bank all echoes, `X` to Execute an ally, `1`–`8` select, `←`/`→` aim, `Enter` confirm, `E` end turn, `?` rules, `M` mute, `R` rematch. The stage scales to fit any window.
 
 ## Balance simulator
 
 Run the included headless simulator (`game/tools/sim.js`) driving the exact same `rules.js` and `ai.js` modules:
 
 ```sh
-node game/tools/sim.js 600
+node game/tools/sim.js 3000
 ```
 
-Measured AI-vs-AI baseline (600 games per difficulty; P1 stand-in does not counter foreseen ghosts):
-- **Gentle** (20 life): 58.3% P1 win, avg 8.90 rounds
-- **Standard** (24 life): 46.2% P1 win, avg 9.84 rounds, 80.8% games with Echo Chains
-- **Ruthless** (27 life): 37.8% P1 win, avg 10.29 rounds
+Measured AI-vs-AI baseline (3000 games per difficulty; the P1 stand-in never deliberately counters foreseen ghosts, banks, or partial-spends, so a human Executor does better):
+- **Gentle** (20 life): 56.6% P1 win, avg 9.14 rounds
+- **Standard** (26 life): 41.4% P1 win, avg 10.27 rounds, 77.7% games with Echo Chains
+- **Ruthless** (29 life): 34.4% P1 win, avg 10.72 rounds
 
 ## Layout
 

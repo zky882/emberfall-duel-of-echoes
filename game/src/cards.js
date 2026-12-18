@@ -38,7 +38,7 @@ export function spellPayoffText(card, spent) {
     case 'mendDraw':    return `MEND ${base}→${val} + DRAW 1`;
     case 'draw':        return val > base ? `DRAW ${base}→${val} CARDS` : `DRAW ${val} CARDS`;
     case 'stealEcho':   return `STEAL ${val} ECHO${val > 1 ? 'ES' : ''}`;
-    case 'codicil':     return `MEND ${base}→${val} + RE-FORESEE`;
+    case 'codicil':     return `MEND ${base}→${val} + DRAW 1`;
     default:            return '';
   }
 }

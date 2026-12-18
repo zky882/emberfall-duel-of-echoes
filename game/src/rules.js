@@ -9,6 +9,7 @@ export const HAND_LIMIT = 8;
 export const LANE_COUNT = 3;
 export const TOLL_CAP = 9;
 export const EXECUTE_COST = 1;
+export const ECHO_ATK_CAP = 4; // echo attack bonus cap; toll discount is uncapped
 
 export function otherSide(side) {
   return side === 'player' ? 'probate' : 'player';
@@ -44,8 +45,8 @@ function freshHero(deck, maxLife = HERO_LIFE) {
 
 export const DIFFICULTIES = {
   gentle:   { label: 'Gentle',   probateLife: 20, threshold: 2.3,  noise: 0.85 },
-  standard: { label: 'Standard', probateLife: 24, threshold: 1.0,  noise: 0.3  },
-  ruthless: { label: 'Ruthless', probateLife: 27, threshold: 0.55, noise: 0.08 },
+  standard: { label: 'Standard', probateLife: 26, threshold: 1.0,  noise: 0.3  },
+  ruthless: { label: 'Ruthless', probateLife: 29, threshold: 0.55, noise: 0.08 },
 };
 
 export function newGame(seed, difficulty = 'standard') {
@@ -92,10 +93,25 @@ export function cardOf(creature) {
   return CARD_BY_ID[creature.id];
 }
 
-// Echoes of matching element discount cost by 1 each (optional when spendEchoes is false).
+// Echoes of matching element discount cost by 1 each. spendEchoes: true = spend
+// all usable, false/0 = bank all, a number = spend exactly that many (partial spend).
 export function echoesSpentOn(state, side, card, spendEchoes = true) {
-  if (!spendEchoes) return 0;
-  return Math.min(state.heroes[side].echoes[card.element], card.cost);
+  const avail = Math.min(state.heroes[side].echoes[card.element], card.cost);
+  if (spendEchoes === true || spendEchoes == null) return avail;
+  return Math.max(0, Math.min(avail, Math.floor(spendEchoes) || 0));
+}
+
+// Echoes beyond this count add no power (attack cap / spell cap) — only discount.
+export function echoSpendCap(card) {
+  return card.kind === 'creature' ? ECHO_ATK_CAP : (card.effect?.cap ?? Infinity);
+}
+
+// Smart default spend: enough for full power, plus whatever discount is needed
+// to afford the card; bank the rest for later chains.
+export function optimalEchoSpend(state, side, card, toll = state.heroes[side].toll) {
+  const avail = echoesSpentOn(state, side, card, true);
+  const need = Math.max(0, card.cost - toll);
+  return Math.min(avail, Math.max(echoSpendCap(card), need));
 }
 
 export function effectiveCost(state, side, card, spendEchoes = true) {
@@ -145,17 +161,26 @@ export function canPlayCard(state, side, handIndex, spendEchoes = true) {
 }
 
 // Executor skill: pay 1 toll (once per turn) to sacrifice an ally for +1 bonus echo.
+// A creature that entered this round cannot be Executed until next round.
+export function executableLanes(state, side) {
+  const lanes = [];
+  state.lanes[side].forEach((c, lane) => {
+    if (c && c.bornRound !== state.round) lanes.push(lane);
+  });
+  return lanes;
+}
+
 export function canExecute(state, side) {
   if (state.winner || state.turn !== side) return false;
   const hero = state.heroes[side];
   if (hero.executedThisTurn || hero.toll < EXECUTE_COST) return false;
-  return state.lanes[side].some(Boolean);
+  return executableLanes(state, side).length > 0;
 }
 
 export function executeAlly(state, side, lane, events) {
   if (!canExecute(state, side)) return false;
   const creature = state.lanes[side][lane];
-  if (!creature) return false;
+  if (!creature || creature.bornRound === state.round) return false;
   const hero = state.heroes[side];
   const card = cardOf(creature);
   hero.toll -= EXECUTE_COST;
@@ -252,9 +277,9 @@ export function reapTheDead(state, events) {
   }
 }
 
-// choice: { lane?, target?, spendEchoes? }
+// choice: { lane?, target?, spendEchoes? } — spendEchoes may be a partial count.
 export function playCard(state, side, handIndex, choice, events) {
-  const spendEchoes = choice?.spendEchoes !== false;
+  const spendEchoes = choice?.spendEchoes ?? true;
   if (!canPlayCard(state, side, handIndex, spendEchoes)) return false;
   const hero = state.heroes[side];
   const card = CARD_BY_ID[hero.hand[handIndex]];
@@ -284,7 +309,7 @@ export function playCard(state, side, handIndex, choice, events) {
     const creature = {
       uid: ++state.uidCounter,
       id: card.id,
-      atk: card.atk + spent,
+      atk: card.atk + Math.min(spent, ECHO_ATK_CAP),
       hp: card.hp,
       maxHp: card.hp,
       sick: !card.swift,

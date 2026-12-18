@@ -2,16 +2,16 @@
 
 import { CARD_BY_ID, FEEDS_ON, spellValue } from './cards.js';
 import {
-  DIFFICULTIES, EXECUTE_COST, TOLL_CAP, canExecute, canPlayCard, cardOf,
-  echoesSpentOn, effectiveCost, emptyLanes, endTurn, executeAlly, legalTargets,
-  otherSide, playCard, breakProphecy, strikeDamage,
+  DIFFICULTIES, ECHO_ATK_CAP, EXECUTE_COST, TOLL_CAP, canExecute, canPlayCard, cardOf,
+  effectiveCost, emptyLanes, endTurn, executeAlly, legalTargets,
+  optimalEchoSpend, otherSide, playCard, breakProphecy, strikeDamage,
 } from './rules.js';
 
 const PLAY_THRESHOLD = 1.0;
 
 function creaturePlayScore(state, side, card, lane) {
   const foe = otherSide(side);
-  const fedAtk = card.atk + echoesSpentOn(state, side, card);
+  const fedAtk = card.atk + Math.min(optimalEchoSpend(state, side, card), ECHO_ATK_CAP);
   let score = fedAtk * 1.15 + card.hp * 0.85;
   const across = state.lanes[foe][lane];
   if (across) {
@@ -32,13 +32,13 @@ function creaturePlayScore(state, side, card, lane) {
   if (card.onDeath) score += 1.2;
   if (card.haunt) score += 1.5;
   if (card.feeAura) score += 1.1;
-  score += effectiveCost(state, side, card) * 0.12;
+  score += (card.cost - optimalEchoSpend(state, side, card)) * 0.12;
   return score;
 }
 
 function spellPlayScore(state, side, card, target) {
   const foe = otherSide(side);
-  const spent = echoesSpentOn(state, side, card);
+  const spent = optimalEchoSpend(state, side, card);
   const val = spellValue(card, spent);
   const foeLife = state.heroes[foe].life;
   const eff = card.effect;
@@ -109,16 +109,17 @@ export function scoredPlays(state, side, tollOverride = null) {
   const plays = [];
   hero.hand.forEach((id, handIndex) => {
     const card = CARD_BY_ID[id];
-    if (effectiveCost(state, side, card) > toll) return;
+    const spendEchoes = optimalEchoSpend(state, side, card, toll);
+    if (card.cost - spendEchoes > toll) return;
     if (card.kind === 'creature') {
       for (const lane of emptyLanes(state, side)) {
-        plays.push({ handIndex, card, choice: { lane }, score: creaturePlayScore(state, side, card, lane) });
+        plays.push({ handIndex, card, choice: { lane, spendEchoes }, score: creaturePlayScore(state, side, card, lane) });
       }
     } else if (card.target === 'none' || card.target === 'allEnemies') {
-      plays.push({ handIndex, card, choice: {}, score: spellPlayScore(state, side, card, null) });
+      plays.push({ handIndex, card, choice: { spendEchoes }, score: spellPlayScore(state, side, card, null) });
     } else {
       for (const target of legalTargets(state, side, card)) {
-        plays.push({ handIndex, card, choice: { target }, score: spellPlayScore(state, side, card, target) });
+        plays.push({ handIndex, card, choice: { target, spendEchoes }, score: spellPlayScore(state, side, card, target) });
       }
     }
   });
@@ -132,7 +133,7 @@ export function chooseExecute(state, side) {
   const foe = otherSide(side);
   let best = null;
   state.lanes[side].forEach((creature, lane) => {
-    if (!creature) return;
+    if (!creature || creature.bornRound === state.round) return;
     const card = cardOf(creature);
     // Only consider low-value, damaged, resting, or haunt/onDeath creatures.
     const gainEchoes = (card.haunt ? 2 : 1) + 1;
@@ -156,26 +157,31 @@ export function chooseExecute(state, side) {
   return best;
 }
 
-// Hard-prophecy rule: if Madame Probate's foreseen card can legally be played, she MUST play it first
-// (prefers her foreseen lane/target if still valid). Returns { play, fulfilled, broken }.
+// Hard-prophecy rule: she MUST play the foreseen card exactly as foreseen — same
+// lot for creatures, same target for spells. Denying that lot/target (or making
+// the card unplayable) breaks the prophecy. Returns { play, fulfilled, broken }.
 export function resolveProphecyPlay(state) {
   const intent = state.intent;
   if (!intent) return { play: null, fulfilled: false, broken: false };
   const plays = scoredPlays(state, 'probate').filter((p) => canPlayCard(state, 'probate', p.handIndex));
   const matching = plays.filter((p) => p.card.id === intent.cardId);
-  if (matching.length === 0) {
-    return { play: null, fulfilled: false, broken: true };
+  let exact = null;
+  if (intent.kind === 'creature') {
+    exact = matching.find((p) => p.choice.lane === intent.lane) ?? null;
+  } else if (intent.target) {
+    exact = matching.find((p) => {
+      const t = p.choice.target;
+      if (!t || t.side !== intent.target.side || t.lane !== intent.target.lane) return false;
+      if (intent.target.uid != null) {
+        return state.lanes[t.side][t.lane]?.uid === intent.target.uid;
+      }
+      return true;
+    }) ?? null;
+  } else {
+    exact = matching[0] ?? null;
   }
-  // If the prophecy targeted a specific creature, removing that creature breaks the prophecy.
-  if (intent.target && intent.target.lane !== 'hero') {
-    const exactTarget = matching.find(
-      (p) => p.choice.target?.side === intent.target.side && p.choice.target?.lane === intent.target.lane,
-    );
-    if (!exactTarget) return { play: null, fulfilled: false, broken: true };
-    return { play: exactTarget, fulfilled: true, broken: false };
-  }
-  const exact = matching.find((p) => intent.lane != null && p.choice.lane === intent.lane);
-  return { play: exact ?? matching[0], fulfilled: true, broken: false };
+  if (!exact) return { play: null, fulfilled: false, broken: true };
+  return { play: exact, fulfilled: true, broken: false };
 }
 
 export function chooseNextPlay(state, side) {
@@ -198,14 +204,18 @@ export function foreseeIntent(state) {
   const plays = scoredPlays(state, 'probate', tollNext);
   if (plays.length === 0 || plays[0].score < PLAY_THRESHOLD) return null;
   const best = plays[0];
+  const target = best.choice.target ? { ...best.choice.target } : null;
+  if (target && target.lane !== 'hero') {
+    target.uid = state.lanes[target.side][target.lane]?.uid ?? null;
+  }
   return {
     cardId: best.card.id,
     element: best.card.element,
     cost: best.card.cost,
-    effectiveCost: effectiveCost(state, 'probate', best.card),
+    effectiveCost: best.card.cost - (best.choice.spendEchoes ?? 0),
     kind: best.card.kind,
     lane: best.choice.lane ?? null,
-    target: best.choice.target ?? null,
+    target,
   };
 }
 
@@ -216,9 +226,12 @@ export function takeAiTurn(state, side, events) {
     if (res.broken) {
       breakProphecy(state, events);
     } else if (res.play) {
-      state.intent = null;
-      events.push({ type: 'prophecyFulfilled', cardId: res.play.card.id });
-      playCard(state, 'probate', res.play.handIndex, res.play.choice, events);
+      if (playCard(state, 'probate', res.play.handIndex, res.play.choice, events)) {
+        state.intent = null;
+        events.push({ type: 'prophecyFulfilled', cardId: res.play.card.id });
+      } else {
+        breakProphecy(state, events);
+      }
     }
   }
   let guard = 0;

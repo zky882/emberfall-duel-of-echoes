@@ -3,7 +3,7 @@
 
 import { CARD_BY_ID, ELEMENTS, ELEMENT_KEYS, rarityOf, spellPayoffText } from './cards.js';
 import {
-  DIFFICULTIES, EXECUTE_COST, HERO_LIFE, canExecute, canPlayCard, cardOf,
+  DIFFICULTIES, ECHO_ATK_CAP, EXECUTE_COST, HERO_LIFE, canExecute, canPlayCard, cardOf,
   echoesSpentOn, effectiveCost, legalTargets,
 } from './rules.js';
 import { cardArt, cardBack, elementGlyph, heroPortrait, waxSealSvg } from './art.js';
@@ -137,7 +137,7 @@ export function intentPanel(state) {
     <div>
       <h3>FORESEEN — HER NEXT PLAY</h3>
       <p><b>${element.name.toUpperCase()} ${intent.kind.toUpperCase()}</b> · cost ${costText}${where}.<br>
-      <span class="prophecy-note">She must play it. Break it for −1 toll.</span></p>
+      <span class="prophecy-note">Pinned exactly there — station a counter across from it, or remove her target to break it (−1 toll).</span></p>
     </div>
   </section>`;
 }
@@ -188,8 +188,9 @@ export function lanesRow(state, side, ui) {
     }
     const card = cardOf(creature);
     const targetable = ui.targets?.some((t) => t.side === side && t.lane === lane);
-    const executable = Boolean(ui.executeMode && side === 'player');
-    const foreseenTarget = !state.winner && intent?.kind === 'spell' && intent.target?.side === side && intent.target?.lane === lane;
+    const executable = Boolean(ui.executeMode && side === 'player' && creature.bornRound !== state.round);
+    const foreseenTarget = !state.winner && intent?.kind === 'spell' && intent.target?.side === side
+      && intent.target?.lane === lane && (intent.target.uid == null || intent.target.uid === creature.uid);
     return `<div class="lane-slot occupied" data-lane-side="${side}" data-lane="${lane}">
       <div class="lot-stamp corner">${LOT_LABELS[lane]}</div>
       ${cardFace(card, {
@@ -227,7 +228,7 @@ export function handFan(state, ui) {
     const card = CARD_BY_ID[id];
     const offset = i - (count - 1) / 2;
     const isSel = ui.selected === i;
-    const spend = isSel ? ui.spendEchoes !== false : true;
+    const spend = isSel ? (ui.spendEchoes ?? true) : true;
     const playable = !ui.busy && state.turn === 'player' && canPlayCard(state, 'player', i, spend);
     return cardFace(card, {
       handIndex: i,
@@ -250,24 +251,27 @@ export function echoPayoff(state, ui) {
   if (!card) return '';
   const avail = echoesSpentOn(state, 'player', card, true);
   if (avail === 0) return '';
-  const spending = ui.spendEchoes !== false;
-  const canBank = canPlayCard(state, 'player', ui.selected, false);
+  const spending = echoesSpentOn(state, 'player', card, ui.spendEchoes ?? true);
   const element = ELEMENTS[card.element];
   const glyphs = elementGlyph(card.element).repeat(avail);
-  const toggleBtn = `<button class="bank-toggle ${spending ? '' : 'banking'}" id="toggle-bank" ${!canBank && spending ? 'disabled title="Not enough toll without echoes"' : 'title="Toggle spending or banking echoes (B)"'}>${spending ? 'BANK [B]' : 'SPEND [B]'}</button>`;
+  const stepBtn = (id, label, disabled) =>
+    `<button class="bank-toggle echo-step" id="${id}" ${disabled ? 'disabled' : ''} title="Adjust echoes spent (− / + keys or mouse wheel)">${label}</button>`;
+  const controls = `${stepBtn('echo-minus', '−', spending <= 0)}${stepBtn('echo-plus', '+', spending >= avail)}`
+    + `<button class="bank-toggle ${spending > 0 ? '' : 'banking'}" id="toggle-bank" title="Bank all or spend all echoes (B)">${spending > 0 ? 'BANK [B]' : 'SPEND [B]'}</button>`;
 
-  if (!spending) {
+  if (spending === 0) {
     return `<div id="echo-payoff" class="banking-mode"><span class="payoff-glyphs">${glyphs}</span>
-      <span>BANKING <b>${avail} ${element.name.toUpperCase()} ECHO${avail > 1 ? 'ES' : ''}</b> · PLAYING ${card.name.toUpperCase()} AT FULL COST <b>${card.cost}</b></span>
-      ${toggleBtn}</div>`;
+      <span>BANKING <b>${avail} ${element.name.toUpperCase()} ECHO${avail > 1 ? 'ES' : ''}</b> · ${card.name.toUpperCase()} AT FULL COST <b>${card.cost}</b> · −/+ TO SPEND SOME</span>
+      ${controls}</div>`;
   }
   const gain = card.kind === 'creature'
-    ? `ENTERS AT ${card.atk + avail} ATK`
-    : spellPayoffText(card, avail);
+    ? `ENTERS AT ${card.atk + Math.min(spending, ECHO_ATK_CAP)} ATK${spending > ECHO_ATK_CAP ? ` (ATK CAP +${ECHO_ATK_CAP})` : ''}`
+    : spellPayoffText(card, spending);
+  const kept = avail - spending;
   return `<div id="echo-payoff"><span class="payoff-glyphs">${glyphs}</span>
-    <span><b>${avail} ${element.name.toUpperCase()} ECHO${avail > 1 ? 'ES' : ''}</b> PAY FORWARD → ${card.name.toUpperCase()}:
-    COST <s>${card.cost}</s> <b>${card.cost - avail}</b> · <b>${gain}</b></span>
-    ${toggleBtn}</div>`;
+    <span>SPENDING <b>${spending}/${avail} ${element.name.toUpperCase()} ECHO${avail > 1 ? 'ES' : ''}</b> → ${card.name.toUpperCase()}:
+    COST <s>${card.cost}</s> <b>${card.cost - spending}</b> · <b>${gain}</b>${kept > 0 ? ` · KEEPS ${kept}` : ''}</span>
+    ${controls}</div>`;
 }
 
 // Optional frozen mid-animation overlay for ?shot=echo (reuses the live echo-fly tokens and banner).
@@ -345,14 +349,14 @@ export function titleHtml(difficulty = 'standard') {
       <div class="title-fan">${fan}</div>
       <div class="difficulty-row" role="group" aria-label="difficulty">
         <span class="difficulty-label">MADAME PROBATE</span>
-        ${[['gentle', 'GENTLE · 20'], ['standard', 'STANDARD · 24'], ['ruthless', 'RUTHLESS · 27']]
+        ${[['gentle', 'GENTLE · 20'], ['standard', 'STANDARD · 26'], ['ruthless', 'RUTHLESS · 29']]
           .map(([key, label]) => `<button class="difficulty-button ${difficulty === key ? 'chosen' : ''}" data-difficulty="${key}">${label}</button>`).join('')}
       </div>
       <div class="menu-buttons">
         <button class="big-button" id="play-button">OPEN THE LEDGER</button>
         <button class="big-button secondary" id="howto-button">HOW TO PLAY</button>
       </div>
-      <div class="title-controls"><b>Click</b> card → lot/target &nbsp;·&nbsp; <b>X</b> execute ally &nbsp;·&nbsp; <b>B</b> bank/spend echo &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>M</b> mute</div>
+      <div class="title-controls"><b>Click</b> card → lot/target &nbsp;·&nbsp; <b>X</b> execute ally &nbsp;·&nbsp; <b>−/+</b> echoes spent &nbsp;·&nbsp; <b>B</b> bank all &nbsp;·&nbsp; <b>E</b> end turn &nbsp;·&nbsp; <b>M</b> mute</div>
     </div>
   </div>`;
 }
@@ -365,9 +369,9 @@ export function howtoHtml(difficulty = 'standard') {
       <h2>LEDGER RULES</h2>
       <div class="howto-grid">
         <div><h3>THE DUEL</h3><p>Your <b>${HERO_LIFE} life</b> against Madame Probate's <b>${probateLife} life</b> (${DIFFICULTIES[difficulty]?.label ?? 'Standard'}) across <b>three lots</b>. Settle her balance to 0 first.</p></div>
-        <div><h3>ECHOES — PAID FORWARD</h3><p>When a creature dies it leaves an <b>echo</b> ${g('flame')}${g('wave')}${g('leaf')}${g('stone')}. Matching-element cards cost <b>−1 toll</b> and gain <b>+1 attack</b> (or spell power) per echo. Press <b>B</b> to bank echoes for later.</p></div>
-        <div><h3>EXECUTE (1 TOLL)</h3><p>Once per turn, press <b>EXECUTE [X]</b> to sacrifice one of your creatures for <b>+1 bonus echo</b> (2 total, or 3 from a <b>Haunt</b>). Great for unlocking chains or breaking her prophecy.</p></div>
-        <div><h3>FORESEEN PROPHECY</h3><p>Madame Probate's next card appears as a <b>ghost on the board</b>. She must play it if legal. If you deny her target or play, her prophecy <b>breaks</b> and she loses <b>1 toll</b> next turn.</p></div>
+        <div><h3>ECHOES — PAID FORWARD</h3><p>When a creature dies it leaves an <b>echo</b> ${g('flame')}${g('wave')}${g('leaf')}${g('stone')}. Matching-element cards cost <b>−1 toll</b> and gain <b>+1 attack</b> (max +4) or spell power per echo. Choose how many to spend with <b>−/+</b> or the wheel; <b>B</b> banks them all.</p></div>
+        <div><h3>EXECUTE (1 TOLL)</h3><p>Once per turn, press <b>EXECUTE [X]</b> to sacrifice one of your creatures for <b>+1 bonus echo</b> (2 total, or 3 from a <b>Haunt</b>). A creature cannot be Executed the round it arrives.</p></div>
+        <div><h3>FORESEEN PROPHECY</h3><p>Madame Probate's next card appears as a <b>ghost on the board</b>, pinned to its lot or target — she cannot dodge. <b>Station a counter</b> across from the ghost, or <b>remove her spell's target</b> and her prophecy <b>breaks</b>: she loses <b>1 toll</b> next turn.</p></div>
         <div><h3>STRIKES &amp; KEYWORDS</h3><p>Press <b>END TURN [E]</b> to strike across each lot. Open lots hit the enemy hero unless a <b>GUARD</b> intercepts. New creatures rest unless <b>SWIFT</b>. <b>HAUNT ×2</b> leaves two echoes.</p></div>
         <div><h3>ELEMENTS FEED</h3><p>${g('flame')} Flame burns ${g('leaf')} Leaf, Leaf drinks ${g('wave')} Wave, Wave wears ${g('stone')} Stone, Stone smothers Flame — dealing <b>+1 damage</b> in combat.</p></div>
       </div>

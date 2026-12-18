@@ -12,13 +12,15 @@ html, body {
   -webkit-user-select: none;
 }
 
-#app { position: fixed; inset: 0; display: grid; place-items: center; }
+#app { position: fixed; inset: 0; }
 
 #stage {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: 1280px;
   height: 800px;
-  flex: none;
+  transform: translate(-50%, -50%);
   transform-origin: center center;
   background:
     radial-gradient(860px 460px at 56% 106%, rgba(196, 98, 42, 0.22), transparent 64%),
@@ -379,6 +381,13 @@ html, body {
 }
 .bank-toggle.banking { background: #8f1b14; border-color: #f3d494; }
 .bank-toggle:disabled { opacity: 0.45; cursor: default; }
+.echo-step { padding: 4px 9px; font-size: 14px; line-height: 1; }
+/* Screenshot poses: fold the log rail away, push the field wider. */
+body.shot-mode #table { grid-template-columns: 212px 1fr; }
+body.shot-mode #log { display: none; }
+body.shot-mode #rail { justify-content: space-between; }
+body.shot-mode .screen.dimmed { background: rgba(12, 8, 6, 0.42); backdrop-filter: none; }
+body.shot-mode .settlement-deed { transform: translateX(215px) scale(0.94); }
 @keyframes payoff-pop { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
 /* Floating combat numbers, bursts, flying echo tokens, banners */

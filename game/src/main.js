@@ -3,8 +3,8 @@
 
 import { CARD_BY_ID } from './cards.js';
 import {
-  advanceTurn, breakProphecy, canExecute, canPlayCard, emptyLanes, executeAlly,
-  legalTargets, newGame, playCard, strikePhase,
+  advanceTurn, breakProphecy, canExecute, canPlayCard, echoesSpentOn, emptyLanes,
+  executeAlly, executableLanes, legalTargets, newGame, playCard, strikePhase,
 } from './rules.js';
 import { chooseExecute, chooseNextPlay, foreseeIntent, resolveProphecyPlay } from './ai.js';
 import { endHtml, howtoHtml, tableHtml, titleHtml } from './render.js';
@@ -28,7 +28,7 @@ let aimIndex = 0;
 function freshUi() {
   return {
     selected: null,
-    spendEchoes: true,
+    spendEchoes: null, // null = spend all usable; a number = partial spend
     executeMode: false,
     targets: null,
     laneTargets: null,
@@ -41,7 +41,7 @@ function freshUi() {
 
 function fitStage() {
   const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-  stage.style.transform = `scale(${scale})`;
+  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
 }
 window.addEventListener('resize', fitStage);
 
@@ -62,12 +62,21 @@ function defaultHint() {
   if (ui.executeMode) return 'Pick one of your creatures to Execute (+1 bonus echo). Esc to cancel.';
   if (ui.selected !== null) {
     const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
-    if (card.kind === 'creature') return `Choose a glowing lot for ${card.name}. Press B to bank echoes, Esc to cancel.`;
-    if (card.target === 'none' || card.target === 'allEnemies') return `Click ${card.name} again (or Enter) to cast. Esc to cancel.`;
-    return `Choose a glowing target for ${card.name}. Esc to cancel.`;
+    const avail = echoesSpentOn(state, 'player', card, true);
+    const echoTip = avail > 0 ? ' −/+ or wheel: echoes spent, B banks all.' : '';
+    if (card.kind === 'creature') return `Choose a glowing lot for ${card.name}.${echoTip} Esc cancels.`;
+    if (card.target === 'none' || card.target === 'allEnemies') return `Click ${card.name} again (or Enter) to cast.${echoTip} Esc cancels.`;
+    return `Choose a glowing target for ${card.name}.${echoTip} Esc cancels.`;
   }
   const stats = state.stats.player;
   if (state.round === 1 && stats.cardsPlayed === 0) {
+    const intent = state.intent;
+    if (intent?.kind === 'creature' && intent.lane != null) {
+      return `Her FORESEEN ghost must enter LOT ${['I', 'II', 'III'][intent.lane]} next turn — station a counter across from it, or play a glowing card.`;
+    }
+    if (intent?.target) {
+      return 'Her FORESEEN spell is pinned to its target — remove that target to break her prophecy (−1 toll).';
+    }
     return 'Click a glowing card, then choose an open lot. Creatures strike when you press END TURN [E].';
   }
   if (state.round === 1 && stats.cardsPlayed > 0) {
@@ -216,6 +225,16 @@ async function animateEvents(events, pace = 1) {
   }
 }
 
+// Never let an animation/AI error soft-lock the duel behind ui.busy.
+function recoverFromError(err) {
+  console.error(err);
+  ui.busy = false;
+  ui.justPlayedUid = null;
+  if (state?.winner) screen = 'end';
+  refreshHint();
+  render();
+}
+
 // ---------- game flow ----------
 
 function startDuel(seed) {
@@ -248,6 +267,9 @@ async function finishIfWon() {
 }
 
 async function playerExecutes(lane) {
+  try { await playerExecutesInner(lane); } catch (err) { recoverFromError(err); }
+}
+async function playerExecutesInner(lane) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
   const events = [];
   ui.busy = true;
@@ -273,17 +295,20 @@ async function playerExecutes(lane) {
 }
 
 async function playerPlays(choice) {
+  try { await playerPlaysInner(choice); } catch (err) { recoverFromError(err); }
+}
+async function playerPlaysInner(choice) {
   const handIndex = ui.selected;
   if (handIndex === null) return;
   const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
   const handEl = stage.querySelector(`[data-hand-index="${handIndex}"]`);
   const fromRect = handEl?.getBoundingClientRect() ?? null;
-  const spendEchoes = ui.spendEchoes !== false;
+  const spendEchoes = ui.spendEchoes ?? true;
 
   const events = [];
   ui.busy = true;
   ui.selected = null;
-  ui.spendEchoes = true;
+  ui.spendEchoes = null;
   ui.targets = null;
   ui.laneTargets = null;
 
@@ -313,6 +338,9 @@ async function playerPlays(choice) {
 }
 
 async function playerEndsTurn() {
+  try { await playerEndsTurnInner(); } catch (err) { recoverFromError(err); }
+}
+async function playerEndsTurnInner() {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
   ui.busy = true;
   ui.selected = null;
@@ -412,21 +440,24 @@ async function playerEndsTurn() {
 
 // ---------- selection, execute mode & banking ----------
 
-function selectCard(handIndex, spendEchoes = true) {
+// spend: null = all usable echoes, 0 = bank all (right-click), n = partial.
+function selectCard(handIndex, spend = null) {
   if (ui.busy || state.turn !== 'player' || state.winner) return;
-  const effectiveSpend = canPlayCard(state, 'player', handIndex, spendEchoes)
-    ? spendEchoes
-    : canPlayCard(state, 'player', handIndex, true) ? true : null;
-  if (effectiveSpend === null) {
+  const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
+  if (!card) return;
+  const avail = echoesSpentOn(state, 'player', card, true);
+  const desired = spend === null ? avail : Math.max(0, Math.min(avail, spend));
+  if (!canPlayCard(state, 'player', handIndex, desired)) {
     sfx.denied();
-    ui.hint = 'Cannot play that card now — check toll cost, open lots, and valid targets.';
+    ui.hint = spend === 0
+      ? `Not enough toll to bank echoes on ${card.name} — it needs its echo discount. Left-click to spend.`
+      : 'Cannot play that card now — check toll cost, open lots, and valid targets.';
     render();
     return;
   }
-  const card = CARD_BY_ID[state.heroes.player.hand[handIndex]];
   ui.executeMode = false;
   ui.selected = handIndex;
-  ui.spendEchoes = effectiveSpend;
+  ui.spendEchoes = desired;
   aimIndex = 0;
   if (card.kind === 'creature') {
     ui.laneTargets = emptyLanes(state, 'player');
@@ -443,12 +474,22 @@ function selectCard(handIndex, spendEchoes = true) {
   render();
 }
 
-function toggleBankEchoes() {
+function selectedEchoAvail() {
+  if (ui.selected === null) return 0;
+  const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
+  return card ? echoesSpentOn(state, 'player', card, true) : 0;
+}
+
+function adjustEchoSpend(delta) {
   if (ui.selected === null || ui.busy) return;
-  const next = !ui.spendEchoes;
+  const avail = selectedEchoAvail();
+  if (avail === 0) return;
+  const current = typeof ui.spendEchoes === 'number' ? ui.spendEchoes : avail;
+  const next = Math.max(0, Math.min(avail, current + delta));
+  if (next === current) return;
   if (!canPlayCard(state, 'player', ui.selected, next)) {
     sfx.denied();
-    ui.hint = 'Not enough toll to bank echoes on this card.';
+    ui.hint = 'Not enough toll to spend that few echoes on this card.';
     render();
     return;
   }
@@ -456,6 +497,13 @@ function toggleBankEchoes() {
   sfx.bankToggle();
   refreshHint();
   render();
+}
+
+function toggleBankEchoes() {
+  if (ui.selected === null || ui.busy) return;
+  const avail = selectedEchoAvail();
+  const current = typeof ui.spendEchoes === 'number' ? ui.spendEchoes : avail;
+  adjustEchoSpend(current > 0 ? -current : avail);
 }
 
 function toggleExecuteMode() {
@@ -466,7 +514,7 @@ function toggleExecuteMode() {
   }
   if (!canExecute(state, 'player')) {
     sfx.denied();
-    ui.hint = 'Execute requires 1 toll, an allied creature on board, and once per turn.';
+    ui.hint = 'Execute needs 1 toll and an ally that did not arrive this round (once per turn).';
     render();
     return;
   }
@@ -482,7 +530,7 @@ function toggleExecuteMode() {
 
 function cancelSelection() {
   ui.selected = null;
-  ui.spendEchoes = true;
+  ui.spendEchoes = null;
   ui.executeMode = false;
   ui.targets = null;
   ui.laneTargets = null;
@@ -492,9 +540,7 @@ function cancelSelection() {
 
 function aimOptions() {
   if (ui.executeMode) {
-    const out = [];
-    state.lanes.player.forEach((c, lane) => { if (c) out.push({ executeLane: lane }); });
-    return out;
+    return executableLanes(state, 'player').map((lane) => ({ executeLane: lane }));
   }
   if (ui.selected === null) return [];
   const card = CARD_BY_ID[state.heroes.player.hand[ui.selected]];
@@ -551,6 +597,8 @@ function wireButtons() {
   on('end-turn', () => playerEndsTurn());
   on('execute-btn', () => toggleExecuteMode());
   on('toggle-bank', () => toggleBankEchoes());
+  on('echo-minus', () => adjustEchoSpend(-1));
+  on('echo-plus', () => adjustEchoSpend(1));
   on('mute-toggle', () => {
     setMuted(!isMuted());
     ui.hint = isMuted() ? 'Sound muted. Press M to unmute.' : 'Sound on.';
@@ -572,7 +620,7 @@ stage.addEventListener('contextmenu', (event) => {
   event.preventDefault();
   const handIndex = Number(handCard.dataset.handIndex);
   if (ui.selected === handIndex) toggleBankEchoes();
-  else selectCard(handIndex, false);
+  else selectCard(handIndex, 0);
 });
 
 stage.addEventListener('click', (event) => {
@@ -583,7 +631,7 @@ stage.addEventListener('click', (event) => {
     const laneSlot = event.target.closest('[data-lane-side="player"]');
     if (laneSlot) {
       const lane = Number(laneSlot.dataset.lane);
-      if (state.lanes.player[lane]) playerExecutes(lane);
+      if (executableLanes(state, 'player').includes(lane)) playerExecutes(lane);
     } else {
       cancelSelection();
     }
@@ -598,7 +646,7 @@ stage.addEventListener('click', (event) => {
       if (card.kind === 'spell' && (card.target === 'none' || card.target === 'allEnemies')) playerPlays({});
       else cancelSelection();
     } else {
-      selectCard(handIndex, true);
+      selectCard(handIndex);
     }
     return;
   }
@@ -620,6 +668,13 @@ stage.addEventListener('click', (event) => {
     }
   }
 });
+
+stage.addEventListener('wheel', (event) => {
+  if (screen !== 'game' || !state || ui.busy || ui.selected === null) return;
+  if (selectedEchoAvail() === 0) return;
+  event.preventDefault();
+  adjustEchoSpend(event.deltaY < 0 ? 1 : -1);
+}, { passive: false });
 
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
@@ -657,11 +712,19 @@ document.addEventListener('keydown', (event) => {
     toggleBankEchoes();
     return;
   }
+  if ((key === '+' || key === '=' || key === ']') && ui.selected !== null) {
+    adjustEchoSpend(1);
+    return;
+  }
+  if ((key === '-' || key === '_' || key === '[') && ui.selected !== null) {
+    adjustEchoSpend(-1);
+    return;
+  }
   if (key >= '1' && key <= '8') {
     const handIndex = Number(key) - 1;
     if (handIndex < state.heroes.player.hand.length) {
       if (ui.selected === handIndex) cancelSelection();
-      else selectCard(handIndex, true);
+      else selectCard(handIndex);
       highlightAim();
     }
   } else if (key === 'escape') {
@@ -697,6 +760,7 @@ function boot() {
   const shot = params.get('shot');
   const seed = Number(params.get('seed') ?? 20261218);
   if (shot) {
+    document.body.classList.add('shot-mode');
     const staged = stagedShot(shot, seed);
     state = staged.state;
     screen = staged.screen;
